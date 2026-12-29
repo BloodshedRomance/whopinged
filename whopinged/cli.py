@@ -67,9 +67,11 @@ def main(argv=None):
     out = sub.add_parser("export", help="write the whole history to standard output")
     out.add_argument("format", choices=["csv", "json"])
     sub.add_parser("record", help="run the recorder in this terminal")
-    sub.add_parser("setup", help="record in the background and add menu entries")
+    sub.add_parser("setup", help="start at login; on Linux also add menu entries")
     sub.add_parser("remove", help="undo setup; the history is kept")
     args = parser.parse_args(argv)
+    if sys.platform == "win32" and sys.stdout:
+        sys.stdout.reconfigure(encoding="utf-8", newline="" if args.command == "export" else None)
 
     if args.command in (None, "gui"):
         try:

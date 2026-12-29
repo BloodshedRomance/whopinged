@@ -2,23 +2,41 @@
 
 Discord made a noise. Which channel was it?
 
-WhoPinged keeps a searchable history of your Discord notifications on Linux, so you can see who pinged you, in which channel, and which channels ping you the most.
+WhoPinged keeps a searchable history of your Discord notifications on Windows, macOS and Linux, so you can see who pinged you, in which channel, and which channels ping you the most.
 
 ![Ping history with new pings in bold](docs/history.png)
 
 ## What it does
 
-- Records every Discord popup with its time, sender, channel and category, even while the window is closed
+- Records every Discord popup with its time, sender, channel and category
 - Logs short sounds Discord played **without** a popup
 - Ranks the noisiest channels and conversations
-- Shows the number of new pings, and the latest ones, in the system tray
+- Shows the number of new pings, and the latest ones, in the system tray or menu bar
 - Searches, prints, follows and exports your history from the terminal
 
-It doesn't log in to Discord, use your token or modify the client. It reads the notifications Discord sends to your desktop. Everything stays on your computer, and message text isn't saved unless you turn that on.
+It doesn't log in to Discord, use your token or modify the client. It reads the notifications Discord sends to your computer. Everything stays there, and message text isn't saved unless you turn that on.
 
 ## Install
 
-You need Linux with systemd, Python 3.10 or newer, and PySide6 for the window. Sound tracking also needs `pactl`, which works with PipeWire and PulseAudio.
+### Windows
+
+1. Download `WhoPinged-Windows.zip` from [Releases](https://github.com/BloodshedRomance/whopinged/releases) and extract it somewhere permanent.
+2. Run `WhoPinged.exe`. The app isn't signed, so Windows may warn you. Choose **More info > Run anyway**.
+3. If WhoPinged says it can't read notifications, press **Open settings** and allow notification access.
+4. Tick **Start when I log in**.
+
+### macOS
+
+1. Download the Apple silicon or Intel zip from [Releases](https://github.com/BloodshedRomance/whopinged/releases), open it, and move WhoPinged to your Applications folder.
+2. Open it. The app isn't signed by a registered developer, so macOS will block it the first time. Go to **System Settings > Privacy & Security**, find WhoPinged and choose **Open Anyway**.
+3. In WhoPinged, press **Open settings**, turn on WhoPinged under **Full Disk Access**, then quit and reopen it.
+4. Tick **Start when I log in**.
+
+Full Disk Access is a big permission. macOS has no smaller one that lets an app read notifications from other apps. WhoPinged uses it only to read the notification database, and you can check that in [`macos.py`](whopinged/platforms/macos.py). After an update you may need to turn it off and on again.
+
+### Linux
+
+You need systemd, Python 3.10 or newer, and PySide6. Sound tracking also needs `pactl`, which works with PipeWire and PulseAudio.
 
 On Arch, CachyOS and similar:
 
@@ -39,11 +57,11 @@ whopinged setup
 
 ## Hearing pings but seeing no popup?
 
-Only the popup says where a ping came from. For a sound on its own, WhoPinged can tell you that Discord made it and when, but not which channel it was.
+Only the popup says where a ping came from. For a sound on its own, WhoPinged can tell you that Discord made it and when, but not which channel it was. To get the popups back, check:
 
-The usual cause is Discord's Streamer Mode, which can turn itself on when OBS is open. In Discord, open **Settings > Streamer Mode** and turn off **Disable Notifications**. Popups can then appear on your stream if you capture that screen.
-
-Also check that **Settings > Notifications > Enable Desktop Notifications** is on.
+1. **Discord > Settings > Appearance > Streamer Mode:** turn off **Disable notifications**. Streamer Mode can turn itself on when OBS is open. Popups can then appear on your stream if you capture that screen.
+2. **Discord > Settings > Notifications:** desktop notifications are on.
+3. **Your system's notification settings:** Discord is allowed to send notifications.
 
 ## Terminal commands
 
@@ -55,26 +73,41 @@ Also check that **Settings > Notifications > Enable Desktop Notifications** is o
 | `whopinged list -f` | Keep printing new pings |
 | `whopinged top` | Print the noisiest channels |
 | `whopinged export csv` | Export everything (`csv` or `json`) |
-| `whopinged remove` | Stop recording and remove the menu entries |
+| `whopinged remove` | Stop starting at login; on Linux also stop recording and remove the menu entries |
+
+In the Windows download, use `whopinged-cli.exe`. On a Mac, use `/Applications/WhoPinged.app/Contents/MacOS/WhoPinged`.
 
 ## Limits
 
 - Discord doesn't put the server name in its popups, so WhoPinged can't show it. The category usually gives it away.
 - It can't recover pings from before you installed it.
-- Any short Discord sound can be logged as "Sound only", including someone joining your voice channel or a short clip.
-- Discord doesn't show a popup for the channel you're looking at.
-- It works with the desktop app and with clients such as Vesktop and Legcord, but not with Discord in a web browser. This is an early version, developed on KDE Plasma and tested with simulated notifications and sounds. Reports from real use are welcome.
+- On Windows and macOS it records while WhoPinged is open, including when it's hidden in the tray or menu bar. On Linux a background service records all the time.
+- Any short Discord sound can be logged as "Sound only", including someone joining your voice channel. On Windows and macOS, pings during a voice call can't be told apart from the call.
+- Sound tracking on a Mac needs macOS 14.4 or newer.
+- Discord normally doesn't show a popup for the channel you're looking at.
+- It works with the desktop app, not Discord in a web browser.
+
+This is an early version. It records real Discord pings on Linux. On macOS it has been tested with simulated notifications, and on Windows notification reading hasn't been confirmed yet, so [reports](https://github.com/BloodshedRomance/whopinged/issues) are welcome.
 
 ## Your data
 
-The history is one SQLite file, `~/.local/share/whopinged/pings.db`, readable only by your user. To delete it, use **Clear history** in the window or remove the file.
+The history is one SQLite file. To delete it, use **Clear history** in the window or remove the file.
+
+| System | Location |
+|---|---|
+| Windows | `%LOCALAPPDATA%\WhoPinged\pings.db` |
+| macOS | `~/Library/Application Support/WhoPinged/pings.db` |
+| Linux | `~/.local/share/whopinged/pings.db` |
 
 ## Development
 
 ```sh
 python -m unittest discover -s tests
+python tests/live.py
 python -m whopinged
 ```
+
+`tests/live.py` sends a real notification and plays a silent sound. To build the Windows or Mac app, install `pyinstaller` and `pillow`, then run `pyinstaller packaging/whopinged.spec`.
 
 Bug reports and pull requests are welcome.
 

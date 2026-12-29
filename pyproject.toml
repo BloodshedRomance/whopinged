@@ -4,13 +4,21 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "whopinged"
-version = "0.1.0"
-description = "See which channel that Discord ping came from. A searchable notification history for Linux."
+version = "0.2.0"
+description = "See which channel that Discord ping came from. A searchable notification history for Windows, macOS and Linux."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]
-dependencies = []
+dependencies = [
+    "pycaw; sys_platform == 'win32'",
+    "winrt-runtime; sys_platform == 'win32'",
+    "winrt-Windows.ApplicationModel; sys_platform == 'win32'",
+    "winrt-Windows.Foundation; sys_platform == 'win32'",
+    "winrt-Windows.Foundation.Collections; sys_platform == 'win32'",
+    "winrt-Windows.UI.Notifications; sys_platform == 'win32'",
+    "winrt-Windows.UI.Notifications.Management; sys_platform == 'win32'",
+]
 
 [project.optional-dependencies]
 gui = ["PySide6-Essentials>=6.5"]
@@ -22,7 +30,7 @@ Homepage = "https://github.com/BloodshedRomance/whopinged"
 whopinged = "whopinged.cli:main"
 
 [tool.setuptools]
-packages = ["whopinged"]
+packages = ["whopinged", "whopinged.platforms"]
 
 [tool.setuptools.package-data]
-whopinged = ["icon.svg"]
+whopinged = ["icon.svg", "icon.png"]

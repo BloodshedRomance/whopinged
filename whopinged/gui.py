@@ -1,11 +1,11 @@
 """The WhoPinged window and tray icon."""
-import os
+import getpass
 import subprocess
 import sys
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QRectF, Qt, QTimer
+from PySide6.QtCore import QProcess, QRectF, Qt, QTimer
 from PySide6.QtGui import QAction, QColor, QIcon, QPainter, QPixmap
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import (
@@ -13,29 +13,22 @@ from PySide6.QtWidgets import (
     QLineEdit, QMainWindow, QMenu, QMessageBox, QPushButton, QSystemTrayIcon, QTableWidget,
     QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget)
 
-from . import recorder
+from . import recorder, setup
 from .cli import where
+from .platforms import backend
 from .store import DM, Store
 
-ICON = str(Path(__file__).with_name("icon.svg"))
+ICON = str(Path(__file__).with_name("icon.png"))
 RANGES = [("Last hour", 3600), ("Last 24 hours", 86400), ("Last 7 days", 604800), ("All time", 0)]
-SOCKET = f"whopinged-{os.getuid()}"
+SOCKET = f"whopinged-{getpass.getuser()}"
+LINUX = sys.platform.startswith("linux")
+MAC = sys.platform == "darwin"
 
 
 def when(stamp):
     then = time.localtime(stamp)
     today = then[:3] == time.localtime()[:3]
     return time.strftime("%X" if today else "%x %X", then)
-
-
-def obs_running():
-    for comm in Path("/proc").glob("[0-9]*/comm"):
-        try:
-            if comm.read_text().strip() == "obs":
-                return True
-        except OSError:
-            pass
-    return False
 
 
 def badge(count):
@@ -114,11 +107,17 @@ class Window(QMainWindow):
         self.save_text.setToolTip("Off by default. Text is stored only on this computer.")
         self.save_text.setChecked(store.get("save_text") == "1")
         self.save_text.toggled.connect(self.toggle_text)
+        self.login = QCheckBox("Start when I log in")
+        self.login.setVisible(not LINUX)  # On Linux, "whopinged setup" does this.
+        if not LINUX:
+            self.login.setChecked(setup.at_login())
+        self.login.toggled.connect(self.toggle_login)
         self.status = QLabel()
         clear = QPushButton("Clear history…")
         clear.clicked.connect(self.clear)
         bottom = QHBoxLayout()
         bottom.addWidget(self.save_text)
+        bottom.addWidget(self.login)
         bottom.addStretch()
         bottom.addWidget(self.status)
         bottom.addWidget(clear)
@@ -141,13 +140,22 @@ class Window(QMainWindow):
             self.tray.activated.connect(self.tray_clicked)
             self.tray.show()
 
+        # Linux has a recorder service. Elsewhere this app runs the recorder.
+        self.process = QProcess(self)
+        self.process.setStandardOutputFile(QProcess.nullDevice())
+        self.process.setStandardErrorFile(QProcess.nullDevice())
+        QApplication.instance().aboutToQuit.connect(self.stop_recorder)
+        if not LINUX:
+            self.start_recorder()
+
         self.timer = QTimer(self, interval=1000)
         self.timer.timeout.connect(self.poll)
         self.timer.start()
         self.checks = QTimer(self, interval=10000)
         self.checks.timeout.connect(self.check)
         self.checks.start()
-        self.check()
+        QTimer.singleShot(0 if LINUX else 2000, self.check)
+        self.notice_box.hide()
         self.poll()
 
     # Updates
@@ -196,27 +204,40 @@ class Window(QMainWindow):
         self.status.setText(f"{total} ping{'' if total == 1 else 's'}{shown}")
 
     def check(self):
-        """Explain the two reasons pings can be missing."""
+        """Explain why pings can be missing."""
         self.problem = ""
         if not recorder.running():
             self.problem = "recorder"
             self.notice.setText("Not recording. Start the background recorder to track pings.")
             self.notice_button.setText("Start recording")
+        elif self.store.get("access"):
+            self.problem = "access"
+            self.notice.setText(
+                "WhoPinged can't read notifications yet. Turn it on under Full Disk Access, then "
+                "quit and reopen WhoPinged. macOS has no narrower permission for this." if MAC else
+                "WhoPinged can't read notifications yet. In Windows settings, turn on "
+                "notification access, including access for apps.")
+            self.notice_button.setText("Open settings")
         elif self.store.get("hide_tip") != "1" and (
-                obs_running() or self.store.sounds(time.time() - 3600)):
+                backend.obs_running() or self.store.sounds(time.time() - 3600)):
             self.problem = "popups"
             self.notice.setText(
                 "Discord may be hiding popups, and only a popup says where a ping came from. "
                 "Streamer Mode does this, and it can turn itself on when OBS is open. In Discord, "
-                "open Settings > Streamer Mode and turn off Disable Notifications.")
+                "open Settings > Appearance > Streamer Mode and turn off Disable notifications.")
             self.notice_button.setText("Don't show again")
         self.notice_box.setVisible(bool(self.problem))
 
     # Actions
 
     def notice_clicked(self):
-        if self.problem == "recorder":
-            result = subprocess.run([sys.executable, "-m", "whopinged", "setup"],
+        if self.problem == "access":
+            backend.open_settings()
+        elif self.problem == "recorder" and not LINUX:
+            self.start_recorder()
+            QTimer.singleShot(2000, self.check)
+        elif self.problem == "recorder":
+            result = subprocess.run(setup.command("setup"),
                                     capture_output=True, text=True)
             if result.returncode:
                 QMessageBox.warning(self, "WhoPinged", result.stderr or "Could not start recording.")
@@ -224,6 +245,26 @@ class Window(QMainWindow):
         else:
             self.store.set("hide_tip", "1")
             self.check()
+
+    def start_recorder(self):
+        if self.process.state() == QProcess.NotRunning and not recorder.running():
+            program, *args = setup.command("record")
+            self.process.start(program, args)
+            self.process.waitForStarted(5000)
+
+    def stop_recorder(self):
+        if self.process.state() != QProcess.NotRunning:
+            self.process.kill()
+            self.process.waitForFinished(3000)
+
+    def toggle_login(self, on):
+        try:
+            setup.set_at_login(on)
+        except OSError as error:
+            QMessageBox.warning(self, "WhoPinged", str(error))
+            self.login.blockSignals(True)
+            self.login.setChecked(not on)
+            self.login.blockSignals(False)
 
     def show_place(self, row, _column):
         place = self.top.item(row, 1).text()
@@ -264,7 +305,7 @@ class Window(QMainWindow):
         self.menu.addAction(quit_action)
 
     def tray_clicked(self, reason):
-        if reason == QSystemTrayIcon.Trigger:
+        if reason == QSystemTrayIcon.Trigger and not MAC:  # A Mac click opens the menu.
             self.hide() if self.isActiveWindow() else self.present()
 
     def present(self):
