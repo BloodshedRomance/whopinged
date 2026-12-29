@@ -1,8 +1,10 @@
 # WhoPinged
 
-Discord made a noise. Which channel was it?
+**Are you absolutely fed the f\*\*k up with Discord notifications not telling you where the actual f\*\*k they came from?**
 
-WhoPinged keeps a searchable history of your Discord notifications on Windows, macOS and Linux, so you can see who pinged you, in which channel, and which channels ping you the most.
+Well, I f\*\*\*ing was. So here's an app to tell you who the f\*\*k is causing your notifications to annoy the f\*\*\*ing s\*\*t out of you.
+
+WhoPinged keeps a searchable history of your Discord notifications on Windows, macOS and Linux, so you can see who pinged you, in which server and channel, and which channels ping you the most.
 
 > WhoPinged is an independent project. It is not affiliated with, endorsed by or sponsored by Discord. Discord is a trademark of Discord Inc.
 
