@@ -62,6 +62,8 @@ jobs:
         run: |
           dist/WhoPinged/whopinged-cli.exe --version
           if ($LASTEXITCODE) { exit 1 }
+          $doctor = dist/WhoPinged/whopinged-cli.exe doctor; $doctor
+          if (-not ($doctor -match "discord.com: ok")) { exit 1 }
           python tests/smoke.py dist/WhoPinged/WhoPinged.exe
           if ($LASTEXITCODE) { exit 1 }
           Compress-Archive dist/WhoPinged ${{ matrix.name }}.zip
@@ -70,17 +72,50 @@ jobs:
         run: |
           codesign --verify --deep --strict dist/WhoPinged.app
           dist/WhoPinged.app/Contents/MacOS/WhoPinged --version
+          dist/WhoPinged.app/Contents/MacOS/WhoPinged doctor | tee doctor.txt
+          grep -q "discord.com: ok" doctor.txt
           python tests/smoke.py dist/WhoPinged.app/Contents/MacOS/WhoPinged
           ditto -c -k --keepParent dist/WhoPinged.app ${{ matrix.name }}.zip
+      - run: python tests/screenshots.py screenshots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-${{ matrix.os }}
+          path: screenshots
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.name }}
           path: ${{ matrix.name }}.zip
 
+  arch:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - run: pacman -Syu --noconfirm base-devel git python
+      - uses: actions/checkout@v5
+      - name: Build the package
+        run: |
+          case "$GITHUB_REF" in
+            refs/tags/v*) sed -i "s/^_tag=.*/_tag=${GITHUB_REF_NAME#v}/" packaging/arch/PKGBUILD ;;
+          esac
+          useradd -m builder
+          cp -r packaging/arch /home/builder/whopinged
+          chown -R builder /home/builder/whopinged
+          cd /home/builder/whopinged
+          # The dependencies are only needed to run the app.
+          su builder -c "makepkg --nodeps"
+          pacman -Udd --noconfirm ./*.pkg.tar.zst
+          whopinged --version
+          whopinged list
+          cp ./*.pkg.tar.zst "$GITHUB_WORKSPACE/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: whopinged-arch
+          path: "*.pkg.tar.zst"
+
   # Pushing a version tag publishes a release, but only if every job above passed.
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, live, build]
+    needs: [test, live, build, arch]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -92,6 +127,7 @@ jobs:
       - uses: actions/download-artifact@v5
         with:
           path: downloads
+          pattern: "[Ww]ho[Pp]inged-*"
           merge-multiple: true
       - run: pip wheel --no-deps --wheel-dir downloads .
       - run: cd downloads && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
@@ -100,5 +136,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          case "$TAG" in *-*) kind=--prerelease ;; *) kind=--latest ;; esac
-          gh release create "$TAG" downloads/* --verify-tag $kind --title "WhoPinged ${TAG#v}" --notes-file packaging/release-notes.md
+          gh release create "$TAG" downloads/* --verify-tag --latest --title "WhoPinged ${TAG#v}" --notes-file packaging/release-notes.md

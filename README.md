@@ -9,12 +9,14 @@ WhoPinged keeps a searchable history of your Discord notifications on Windows, m
 ## What it does
 
 - Records every Discord popup with its time, sender, channel and category
+- Shows the server too, if you [connect it to Discord](docs/connect-discord.md)
 - Logs short sounds Discord played **without** a popup
-- Ranks the noisiest channels and conversations
+- Lists the channels with new pings, and ranks the noisiest ones
+- Can alert you once per conversation instead of once per message
 - Shows the number of new pings, and the latest ones, in the system tray or menu bar
 - Searches, prints, follows and exports your history from the terminal
 
-It doesn't log in to Discord, use your token or modify the client. It reads the notifications Discord sends to your computer. Everything stays there, and message text isn't saved unless you turn that on.
+It doesn't use your account token or modify the Discord client. It reads the notifications Discord sends to your computer. Your history stays there, and message text isn't saved unless you turn that on.
 
 ## Install
 
@@ -36,17 +38,21 @@ Full Disk Access is a big permission. macOS has no smaller one that lets an app 
 
 ### Linux
 
-You need systemd, Python 3.10 or newer, and PySide6. Sound tracking also needs `pactl`, which works with PipeWire and PulseAudio.
-
-On Arch, CachyOS and similar:
+**Arch, CachyOS and similar:** install [`whopinged`](https://aur.archlinux.org/packages/whopinged) from the AUR:
 
 ```sh
-sudo pacman -S --needed python-pipx pyside6 libpulse
-pipx install --system-site-packages git+https://github.com/BloodshedRomance/whopinged
-whopinged setup
+paru -S whopinged
 ```
 
-On other distributions, let pipx install PySide6:
+Or download the `.pkg.tar.zst` file from [Releases](https://github.com/BloodshedRomance/whopinged/releases) and install it with pacman:
+
+```sh
+sudo pacman -U whopinged-*.pkg.tar.zst
+```
+
+Then open WhoPinged and press **Start recording**, or run `whopinged setup`.
+
+**Other distributions:** you need systemd and Python 3.10 or newer. Sound tracking also needs `pactl`, which works with PipeWire and PulseAudio. Install with [pipx](https://pipx.pypa.io), which keeps Python apps separate from your system:
 
 ```sh
 pipx install "whopinged[gui] @ git+https://github.com/BloodshedRomance/whopinged"
@@ -63,6 +69,19 @@ Only the popup says where a ping came from. For a sound on its own, WhoPinged ca
 2. **Discord > Settings > Notifications:** desktop notifications are on.
 3. **Your system's notification settings:** Discord is allowed to send notifications.
 
+## Server names
+
+Popups name the channel but not the server. To see `My Server > #general`, click **Connect to Discord…** and follow the [2-minute guide](docs/connect-discord.md). You need a free Discord application of your own, because Discord doesn't let unapproved apps do this for everyone.
+
+## Too many pings?
+
+Discord makes a sound for every message. WhoPinged can tell you once when a channel or person starts messaging, then count quietly until 10 minutes pass without a ping:
+
+1. In WhoPinged, tick **One alert per conversation**.
+2. In **Discord > Settings > Notifications**, turn off the message sound. Leave desktop notifications on, because WhoPinged reads those.
+
+The **New** tab lists every channel that pinged you since you last looked.
+
 ## Terminal commands
 
 | Command | What it does |
@@ -73,13 +92,16 @@ Only the popup says where a ping came from. For a sound on its own, WhoPinged ca
 | `whopinged list -f` | Keep printing new pings |
 | `whopinged top` | Print the noisiest channels |
 | `whopinged export csv` | Export everything (`csv` or `json`) |
+| `whopinged connect CLIENT_ID` | [Connect to Discord](docs/connect-discord.md) for server names |
+| `whopinged disconnect` | Disconnect from Discord |
+| `whopinged doctor` | Check what works, for bug reports |
 | `whopinged remove` | Stop starting at login; on Linux also stop recording and remove the menu entries |
 
 In the Windows download, use `whopinged-cli.exe`. On a Mac, use `/Applications/WhoPinged.app/Contents/MacOS/WhoPinged`.
 
 ## Limits
 
-- Discord doesn't put the server name in its popups, so WhoPinged can't show it. The category usually gives it away.
+- Without the Discord connection, there's no server name. The category often gives it away.
 - It can't recover pings from before you installed it.
 - On Windows and macOS it records while WhoPinged is open, including when it's hidden in the tray or menu bar. On Linux a background service records all the time.
 - Any short Discord sound can be logged as "Sound only", including someone joining your voice channel. On Windows and macOS, pings during a voice call can't be told apart from the call.
@@ -87,7 +109,7 @@ In the Windows download, use `whopinged-cli.exe`. On a Mac, use `/Applications/W
 - Discord normally doesn't show a popup for the channel you're looking at.
 - It works with the desktop app, not Discord in a web browser.
 
-This is an early version. It records real Discord pings on Linux. On macOS it has been tested with simulated notifications, and on Windows notification reading hasn't been confirmed yet, so [reports](https://github.com/BloodshedRomance/whopinged/issues) are welcome.
+This is an early version. It records real Discord pings on Linux and macOS. On Windows, notification reading hasn't been confirmed yet, so [reports](https://github.com/BloodshedRomance/whopinged/issues) are welcome.
 
 ## Your data
 

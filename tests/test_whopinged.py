@@ -6,11 +6,15 @@ import os
 import plistlib
 import sqlite3
 import stat
+import struct
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from whopinged import cli
+from whopinged import discord
+from whopinged.alerts import Alerts
 from whopinged.platforms import poll_sounds
 from whopinged.platforms.linux import parse
 from whopinged.platforms import macos
@@ -85,6 +89,59 @@ class Sounds(unittest.TestCase):
         self.assertGreater(end, start)
 
 
+class FakeDiscord:
+    """Answers like Discord does, including a notification that interrupts an answer."""
+
+    def __init__(self):
+        self.replies = b""
+
+    def write(self, data):
+        kind, size = struct.unpack("<II", data[:8])
+        message = json.loads(data[8:])
+        if kind == 0:
+            return self.reply({"evt": "READY"})
+        ping = {"evt": "NOTIFICATION_CREATE", "data": {
+            "channel_id": "5", "title": "Ann (#a)", "body": "hi"}}
+        answers = {"GET_CHANNEL": {"guild_id": "9"}, "GET_GUILD": {"name": "Club"}}
+        if message["cmd"] == "SUBSCRIBE":
+            self.reply(ping)
+        self.reply({"nonce": message["nonce"], "data": answers.get(message["cmd"], {})})
+
+    def reply(self, message):
+        data = json.dumps(message).encode()
+        self.replies += struct.pack("<II", 1, len(data)) + data
+
+    def read(self, size):
+        size = min(size, 7)  # Data can arrive in pieces.
+        data, self.replies = self.replies[:size], self.replies[size:]
+        return data
+
+    def close(self):
+        pass
+
+
+class DiscordConnection(unittest.TestCase):
+    def test_notifications(self):
+        class Connection(discord.Connection):
+            def __init__(self, client_id):
+                self.waiting, self.pipe = [], FakeDiscord()
+                self.send(0, {})
+                self.receive()
+
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.dict(os.environ, WHOPINGED_DATA=folder), \
+                mock.patch.object(discord, "Connection", Connection):
+            self.assertEqual(list(discord.notifications()), [])
+            discord.keep("1", {"access_token": "a", "refresh_token": "b", "expires_in": 604800})
+            if os.name != "nt":
+                self.assertEqual(stat.S_IMODE(discord.token_file().stat().st_mode), 0o600)
+            events = discord.notifications()
+            self.assertIsNone(next(events))
+            self.assertEqual(next(events), ("Ann (#a)", "hi", "Club"))
+            with self.assertRaises(discord.DiscordError):
+                next(events)
+
+
 class Storage(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
@@ -127,12 +184,51 @@ class Storage(unittest.TestCase):
         self.assertIsNotNone(self.store.add_sound("Discord", 200, 201))
         ping = self.store.pings()[0]
         self.assertEqual((cli.where(ping), ping["sender"]), (SOUND, "Unknown"))
-        self.assertEqual((self.store.sounds(0), self.store.sounds(300)), (1, 0))
+        self.assertEqual((self.store.latest(sound=True), self.store.latest(sound=False)), (200, 100))
 
     def test_late_popup_replaces_sound(self):
         self.store.add_sound("Discord", 100, 101)
         self.store.add("discord", "Ann", when=103)
         self.assertEqual([p["title"] for p in self.store.pings()], ["Ann"])
+
+    def test_one_alert_per_conversation(self):
+        for title, when in (("Ann (#a)", 1000), ("Ben (#a)", 1010), ("Ann (#b)", 1020),
+                            ("Ann", 1030), ("Ann (#a)", 1500), ("Ann (#a)", 2200)):
+            self.store.add("discord", title, when=when)
+        self.store.add_sound("Discord", 5000, 5001)
+        alerts = Alerts()
+        pings = list(reversed(self.store.pings()))
+        starts = [p["time"] for p in alerts.new_conversations(pings)]
+        self.assertEqual(starts, [1000, 1020, 1030, 2200])
+        self.assertEqual(alerts.new_conversations(pings[5:6]), [])
+        new = self.store.noisiest(after=pings[3]["id"])
+        self.assertEqual([(r["place"], r["count"]) for r in new if not r["sound"]], [("#a", 2)])
+
+    def test_server_name_completes_the_popup(self):
+        for i in range(3):  # Three quick messages with the same title stay three pings.
+            self.store.add("discord", "Ann (#a, Games)", when=100 + i)
+            self.store.add("discord", "Ann (#a, Games)", when=100.2 + i, server="Club",
+                           source="discord")
+        self.store.add("discord", "Ann (#a, Games)", when=200, server="Club", source="discord")
+        self.store.add("discord", "Ann (#a, Games)", when=200.1)
+        self.assertEqual([p["server"] for p in self.store.pings()], ["Club"] * 4)
+        self.assertEqual(cli.where(self.store.pings()[0]), "Club > #a")
+        self.assertEqual(len(self.store.pings("club #a")), 4)
+
+    def test_older_history_is_kept(self):
+        path = Path(self.dir.name) / "old.db"
+        db = sqlite3.connect(path)
+        db.execute("CREATE TABLE pings (id INTEGER PRIMARY KEY AUTOINCREMENT, time REAL, app TEXT,"
+                   " title TEXT, sender TEXT, channel TEXT, category TEXT, body TEXT DEFAULT '',"
+                   " sound INTEGER DEFAULT 0)")
+        db.execute("INSERT INTO pings (time, app, title, sender, channel, category)"
+                   " VALUES (1, 'discord', 'Ann', 'Ann', '', '')")
+        db.commit()
+        db.close()
+        store = Store(path)
+        store.add("discord", "Ben", server="Club", source="discord")
+        self.assertEqual([p["server"] for p in store.pings()], ["Club", ""])
+        store.db.close()
 
     def test_unseen(self):
         self.store.add("discord", "Ann")

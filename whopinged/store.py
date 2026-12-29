@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 DM = "Direct message"
-SOUND = "Sound only, no popup"
+SOUND = "Sound only"
 GROUP = "Group message"
 # Discord titles server messages "Name (#channel, Category)" and group messages
 # "Name (Group)". It wraps each name in invisible direction marks, U+2068 and U+2069.
@@ -58,7 +58,12 @@ class Store:
                 "CREATE TABLE IF NOT EXISTS pings (id INTEGER PRIMARY KEY AUTOINCREMENT,"
                 " time REAL NOT NULL, app TEXT NOT NULL, title TEXT NOT NULL,"
                 " sender TEXT NOT NULL, channel TEXT NOT NULL, category TEXT NOT NULL,"
-                " body TEXT NOT NULL DEFAULT '', sound INTEGER NOT NULL DEFAULT 0)")
+                " body TEXT NOT NULL DEFAULT '', sound INTEGER NOT NULL DEFAULT 0,"
+                " server TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT 'popup')")
+            columns = [row["name"] for row in self.db.execute("PRAGMA table_info(pings)")]
+            if "server" not in columns:  # Made by 0.2.0 beta 1.
+                self.db.execute("ALTER TABLE pings ADD COLUMN server TEXT NOT NULL DEFAULT ''")
+                self.db.execute("ALTER TABLE pings ADD COLUMN source TEXT NOT NULL DEFAULT 'popup'")
             self.db.execute(
                 "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
 
@@ -70,8 +75,12 @@ class Store:
         with self.db:
             self.db.execute("INSERT OR REPLACE INTO settings VALUES (?, ?)", (key, str(value)))
 
-    def add(self, app, title, body="", when=None):
-        """Save a ping. The message text is kept only if the user turned that on."""
+    def add(self, app, title, body="", when=None, server="", source="popup"):
+        """Save a ping. The message text is kept only if the user turned that on.
+
+        The same ping can arrive twice: as a popup, and from the Discord connection with the
+        server name. The second one completes the first.
+        """
         if self.get("save_text") != "1":
             body = ""
         when = time.time() if when is None else when
@@ -79,10 +88,20 @@ class Store:
             # A popup that arrives late explains a sound that was already saved.
             self.db.execute("DELETE FROM pings WHERE sound = 1 AND time BETWEEN ? AND ?",
                             (when - 5, when + 2))
+            twin = self.db.execute(
+                "SELECT id FROM pings WHERE title = ? AND source = ? AND sound = 0"
+                " AND time BETWEEN ? AND ? ORDER BY id LIMIT 1",
+                (plain(title), "discord" if source == "popup" else "popup",
+                 when - 10, when + 10)).fetchone()
+            if twin:
+                self.db.execute(
+                    "UPDATE pings SET source = 'both', server = CASE ? WHEN '' THEN server ELSE ? END"
+                    " WHERE id = ?", (plain(server), plain(server), twin["id"]))
+                return twin["id"]
             return self.db.execute(
-                "INSERT INTO pings (time, app, title, sender, channel, category, body)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (when, app, plain(title), *parse_title(title), plain(body)),
+                "INSERT INTO pings (time, app, title, sender, channel, category, body, server,"
+                " source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (when, app, plain(title), *parse_title(title), plain(body), plain(server), source),
             ).lastrowid
 
     def add_sound(self, app, start, end):
@@ -95,14 +114,15 @@ class Store:
                 "INSERT INTO pings (time, app, title, sender, channel, category, sound)"
                 " VALUES (?, ?, ?, 'Unknown', '', '', 1)", (start, app, SOUND)).lastrowid
 
-    def sounds(self, since):
-        return self.db.execute("SELECT COUNT(*) FROM pings WHERE sound = 1 AND time >= ?",
-                               (since,)).fetchone()[0]
+    def latest(self, sound):
+        """The time of the last sound without a popup, or of the last popup."""
+        return self.db.execute("SELECT COALESCE(MAX(time), 0) FROM pings WHERE sound = ?",
+                               (int(sound),)).fetchone()[0]
 
     @staticmethod
     def _where(search, since):
         words = search.split()
-        sql = "time >= ?" + " AND instr(lower(title || ' ' || body), lower(?)) > 0" * len(words)
+        sql = "time >= ?" + " AND instr(lower(server || ' ' || title || ' ' || body), lower(?)) > 0" * len(words)
         return sql, [since, *words]
 
     def pings(self, search="", since=0, limit=1000, after=0):
@@ -112,16 +132,21 @@ class Store:
             f"SELECT * FROM pings WHERE {where} AND id > ? ORDER BY id DESC LIMIT ?",
             (*args, after, limit)).fetchall()
 
-    def noisiest(self, search="", since=0):
+    def noisiest(self, search="", since=0, after=0):
         """Ping counts per channel. Direct messages are counted per conversation."""
         where, args = self._where(search, since)
         return self.db.execute(
-            "SELECT CASE channel WHEN '' THEN title ELSE channel END AS place, category,"
+            "SELECT CASE channel WHEN '' THEN title ELSE channel END AS place, category, server,"
             f" channel, sound, COUNT(*) AS count, MAX(time) AS last FROM pings WHERE {where}"
-            " GROUP BY place, category, channel, sound ORDER BY count DESC, last DESC", args).fetchall()
+            " AND id > ? GROUP BY place, category, server, channel, sound ORDER BY count DESC, last DESC",
+            (*args, after)).fetchall()
 
     def last_id(self):
         return self.db.execute("SELECT COALESCE(MAX(id), 0) FROM pings").fetchone()[0]
+
+    def version(self):
+        """Changes whenever another process, such as the recorder, saves something."""
+        return self.db.execute("PRAGMA data_version").fetchone()[0]
 
     def unseen(self):
         return self.db.execute("SELECT COUNT(*) FROM pings WHERE id > ?",

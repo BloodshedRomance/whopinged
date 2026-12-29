@@ -9,12 +9,18 @@ from . import __version__
 from .store import DM, SOUND, Store
 
 
-def where(ping):
+def place(ping):
+    """The channel, with its category when the server isn't known."""
     if ping["sound"]:
         return SOUND
     if not ping["channel"]:
         return DM
-    return ping["channel"] + (f" ({ping['category']})" if ping["category"] else "")
+    show_category = ping["category"] and not ping["server"]
+    return ping["channel"] + (f" ({ping['category']})" if show_category else "")
+
+
+def where(ping):
+    return f"{ping['server']} > {place(ping)}" if ping["server"] else place(ping)
 
 
 def show(ping):
@@ -36,7 +42,7 @@ def follow(store):
 
 
 def export(store, kind):
-    columns = ["time", "app", "title", "sender", "channel", "category", "body", "sound"]
+    columns = ["time", "app", "title", "sender", "server", "channel", "category", "body", "sound"]
     rows = [{c: p[c] for c in columns} for p in reversed(store.pings(limit=-1))]
     for row in rows:
         row["time"] = time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime(row["time"]))
@@ -50,6 +56,38 @@ def export(store, kind):
         # Other people choose these names. Stop spreadsheets reading them as formulas.
         out.writerow({k: "'" + v if str(v)[:1] in tuple("=+-@") else v for k, v in row.items()})
     return 0
+
+
+def doctor(store):
+    """Print what works, for bug reports. Shows no names or messages."""
+    from . import discord, recorder
+    print("WhoPinged", __version__, "on", sys.platform)
+    print("Recorder:", "running" if recorder.running() else "not running")
+    print("Reading notifications:", store.get("access") or "ok")
+    print("Connected to Discord:", store.get("discord") or "no")
+    try:
+        discord.post(discord.API, client_id="0", grant_type="refresh_token", refresh_token="0")
+    except discord.Refused:
+        print("Reaching discord.com: ok")  # It answered, and refused the made-up request.
+    except discord.DiscordError as error:
+        print("Reaching discord.com:", error)
+    return 0
+
+
+def link(args):
+    from . import discord
+    try:
+        if args.command == "disconnect":
+            discord.disconnect()
+            print("Disconnected.")
+        else:
+            print("Look at Discord and click Authorize.", flush=True)
+            discord.connect(args.client_id)
+            print("Connected.")
+        return 0
+    except discord.DiscordError as error:
+        print(error, file=sys.stderr)
+        return 1
 
 
 def main(argv=None):
@@ -66,6 +104,10 @@ def main(argv=None):
     sub.add_parser("top", help="print the noisiest channels")
     out = sub.add_parser("export", help="write the whole history to standard output")
     out.add_argument("format", choices=["csv", "json"])
+    join = sub.add_parser("connect", help="connect to Discord to get server names")
+    join.add_argument("client_id", help="the client ID of your own Discord application")
+    sub.add_parser("disconnect", help="disconnect from Discord")
+    sub.add_parser("doctor", help="check what works")
     sub.add_parser("record", help="run the recorder in this terminal")
     sub.add_parser("setup", help="start at login; on Linux also add menu entries")
     sub.add_parser("remove", help="undo setup; the history is kept")
@@ -87,7 +129,12 @@ def main(argv=None):
         from . import setup
         return setup.install() if args.command == "setup" else setup.remove()
 
+    if args.command in ("connect", "disconnect"):
+        return link(args)
+
     store = Store()
+    if args.command == "doctor":
+        return doctor(store)
     if args.command == "list":
         pings = store.pings(" ".join(args.search), limit=args.n)
         for ping in reversed(pings):
@@ -98,8 +145,8 @@ def main(argv=None):
             print("No pings found.")
     elif args.command == "top":
         for row in store.noisiest():
-            extra = row["category"] if row["channel"] or row["sound"] else DM
-            print(f"{row['count']:6}  {row['place']}" + (f" ({extra})" if extra else ""))
+            print(f"{row['count']:6}  {where(row)}" + ("" if row["channel"] or row["sound"]
+                                                       else f"  {row['place']}"))
     else:
         return export(store, args.format)
     return 0
