@@ -95,9 +95,10 @@ class Store:
                 "INSERT INTO pings (time, app, title, sender, channel, category, sound)"
                 " VALUES (?, ?, ?, 'Unknown', '', '', 1)", (start, app, SOUND)).lastrowid
 
-    def sounds(self, since):
-        return self.db.execute("SELECT COUNT(*) FROM pings WHERE sound = 1 AND time >= ?",
-                               (since,)).fetchone()[0]
+    def latest(self, sound):
+        """The time of the last sound without a popup, or of the last popup."""
+        return self.db.execute("SELECT COALESCE(MAX(time), 0) FROM pings WHERE sound = ?",
+                               (int(sound),)).fetchone()[0]
 
     @staticmethod
     def _where(search, since):

@@ -229,8 +229,7 @@ class Window(QMainWindow):
                 "WhoPinged can't read notifications yet. In Windows settings, turn on "
                 "notification access, including access for apps.")
             self.notice_button.setText("Open settings")
-        elif self.store.get("hide_tip") != "1" and (
-                backend.obs_running() or self.store.sounds(time.time() - 3600)):
+        elif self.store.get("hide_tip") != "1" and self.popups_missing():
             self.problem = "popups"
             self.notice.setText(
                 "Discord may be hiding popups, and only a popup says where a ping came from. "
@@ -238,6 +237,12 @@ class Window(QMainWindow):
                 "open Settings > Appearance > Streamer Mode and turn off Disable notifications.")
             self.notice_button.setText("Don't show again")
         self.notice_box.setVisible(bool(self.problem))
+
+    def popups_missing(self):
+        """Whether Discord seems to be hiding popups. A recent popup proves that it isn't."""
+        hour_ago = time.time() - 3600
+        popup, sound = self.store.latest(sound=False), self.store.latest(sound=True)
+        return sound > max(popup, hour_ago) or (popup < hour_ago and backend.obs_running())
 
     # Actions
 

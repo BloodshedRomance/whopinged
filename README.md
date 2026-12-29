@@ -91,7 +91,7 @@ In the Windows download, use `whopinged-cli.exe`. On a Mac, use `/Applications/W
 - Discord normally doesn't show a popup for the channel you're looking at.
 - It works with the desktop app, not Discord in a web browser.
 
-This is an early version. It records real Discord pings on Linux. On macOS it has been tested with simulated notifications, and on Windows notification reading hasn't been confirmed yet, so [reports](https://github.com/BloodshedRomance/whopinged/issues) are welcome.
+This is an early version. It records real Discord pings on Linux and macOS. On Windows, notification reading hasn't been confirmed yet, so [reports](https://github.com/BloodshedRomance/whopinged/issues) are welcome.
 
 ## Your data
 

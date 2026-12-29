@@ -127,7 +127,7 @@ class Storage(unittest.TestCase):
         self.assertIsNotNone(self.store.add_sound("Discord", 200, 201))
         ping = self.store.pings()[0]
         self.assertEqual((cli.where(ping), ping["sender"]), (SOUND, "Unknown"))
-        self.assertEqual((self.store.sounds(0), self.store.sounds(300)), (1, 0))
+        self.assertEqual((self.store.latest(sound=True), self.store.latest(sound=False)), (200, 100))
 
     def test_late_popup_replaces_sound(self):
         self.store.add_sound("Discord", 100, 101)
