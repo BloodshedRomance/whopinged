@@ -12,6 +12,7 @@ import secrets
 import socket
 import ssl
 import struct
+import subprocess
 import sys
 import time
 import urllib.error
@@ -197,8 +198,27 @@ def disconnect():
              token_type_hint="refresh_token")
 
 
+def message_link(data, guild):
+    """The address that opens a notification's message in the Discord app."""
+    ids = str(data.get("channel_id")), str((data.get("message") or {}).get("id"))
+    if not all(i.isascii() and i.isdigit() for i in ids) or guild and not str(guild).isdigit():
+        return ""
+    return f"discord://-/channels/{guild or '@me'}/{'/'.join(ids)}"
+
+
+def open_message(link):
+    """Show a message in the Discord app. Qt can't do this, because it rejects the host "-"."""
+    if not link.startswith("discord://-/channels/"):
+        raise ValueError(link)
+    if sys.platform == "win32":
+        os.startfile(link)
+    else:
+        subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", link],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 def notifications():
-    """Yield (title, body, server) for each notification while connected."""
+    """Yield (title, body, server, link) for each notification while connected."""
     token = fresh_token()
     if not token:
         return
@@ -216,15 +236,16 @@ def notifications():
                 continue
             data = event["data"]
             channel = data.get("channel_id")
+            guild, name = servers.get(channel, ((data.get("message") or {}).get("guild_id"), ""))
             if channel not in servers:
                 try:
-                    servers[channel] = ""
                     guild = connection.ask("GET_CHANNEL", channel_id=channel).get("guild_id")
                     if guild:
-                        servers[channel] = connection.ask(
-                            "GET_GUILD", guild_id=guild, timeout=5).get("name", "")
+                        name = connection.ask("GET_GUILD", guild_id=guild, timeout=5).get("name", "")
+                    servers[channel] = guild, name
                 except Refused:
-                    del servers[channel]
-            yield data.get("title") or "", data.get("body") or "", servers.get(channel, "")
+                    pass  # Try again with the next message.
+            yield (data.get("title") or "", data.get("body") or "", name,
+                   message_link(data, guild))
     finally:
         connection.close()

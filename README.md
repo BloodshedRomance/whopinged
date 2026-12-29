@@ -13,7 +13,7 @@ WhoPinged keeps a searchable history of your Discord notifications on Windows, m
 ## What it does
 
 - Records every Discord ping with its time, sender and channel
-- Shows the server too, once you [connect it to Discord](docs/connect-discord.md)
+- Shows the server too, and **opens the message itself** when you double-click a ping, once you [connect it to Discord](docs/connect-discord.md)
 - Logs short sounds Discord played **without** a popup
 - Lists every new ping with its time, and ranks the noisiest channels
 - Can alert you once per conversation instead of once per message
@@ -75,9 +75,11 @@ For a sound on its own, WhoPinged can only tell you that Discord made it and whe
 2. **Discord > Settings > Notifications:** desktop notifications are on.
 3. **Your system's notification settings:** Discord is allowed to send notifications.
 
-## Server names
+## Server names and messages
 
 Popups name the channel but not the server. To see both, such as `My Server > #general`, click **Connect to Discord…** and follow the [2-minute guide](docs/connect-discord.md). You need a free Discord application of your own, because Discord doesn't let unapproved apps do this for everyone. You make it once, then use the same client ID on [all your computers](docs/connect-discord.md#add-another-computer).
+
+Once connected, double-click a ping, or select it and click **Open message**, and Discord jumps to that message. Clicking an alert or a ping in the tray menu does the same. To read messages without opening Discord, tick **Save message text**.
 
 ## Too many pings?
 
@@ -110,7 +112,7 @@ In the Windows download, use `whopinged-cli.exe`. On a Mac, use `/Applications/W
 ## Limits
 
 - Without the Discord connection, there's no server name. WhoPinged shows the channel's category instead, which often gives it away.
-- The Discord connection adds server names to new pings only.
+- Server names and opening messages only work for pings that arrive while WhoPinged is connected to Discord.
 - It can't recover pings from before you installed it.
 - On Windows and macOS it records while WhoPinged is open, including when it's hidden in the tray or menu bar. On Linux a background service records all the time.
 - Any short Discord sound can be logged as "Sound only", including someone joining your voice channel. On Windows and macOS, pings during a voice call can't be told apart from the call.

@@ -57,9 +57,9 @@ def watch_discord():
                 if ping is None:
                     store.set("discord", "connected")
                 else:
-                    title, body, server = ping
+                    title, body, server, link = ping
                     store.add("discord", clean(title), clean(body), server=clean(server),
-                              source="discord")
+                              source="discord", link=link)
             store.set("discord", "")
         except discord.Refused as error:
             store.set("discord", f"refused: {error}")
