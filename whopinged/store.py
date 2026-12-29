@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 DM = "Direct message"
-SOUND = "Sound only, no popup"
+SOUND = "Sound only"
 GROUP = "Group message"
 # Discord titles server messages "Name (#channel, Category)" and group messages
 # "Name (Group)". It wraps each name in invisible direction marks, U+2068 and U+2069.
