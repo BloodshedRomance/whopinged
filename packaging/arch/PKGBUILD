@@ -1,6 +1,6 @@
 # Maintainer: BloodshedRomance
 pkgname=whopinged
-_tag=0.2.1
+_tag=0.3.0
 pkgver=$_tag
 pkgrel=1
 pkgdesc="See which server and channel that Discord ping came from: a searchable Discord notification history"
