@@ -56,9 +56,14 @@ def read(path, after):
         raise NoAccess(str(error)) from error
 
 
+last = None  # The newest record seen. Kept when reading fails, so no ping is skipped.
+
+
 def popups():
+    global last
     path = database()
-    last = read(path, None)[0]
+    if last is None:
+        last = read(path, None)[0]
     while True:
         yield None  # Reading works.
         time.sleep(0.5)
