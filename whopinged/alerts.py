@@ -14,7 +14,7 @@ class Alerts:
             if ping["sound"]:
                 continue  # There is nothing useful to say about an unknown sound.
             # A direct message has no channel, so each person is a conversation.
-            place = (ping["channel"], ping["category"]) if ping["channel"] else ping["sender"]
+            place = (ping["server"], ping["channel"], ping["category"]) if ping["channel"] else ping["sender"]
             if ping["time"] - self.last.get(place, 0) > QUIET:
                 starts.append(ping)
             self.last[place] = ping["time"]

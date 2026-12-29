@@ -37,7 +37,8 @@ save(window, "empty")
 for i, title in enumerate(PINGS):
     at = time.time() - 47 * (len(PINGS) - i)
     if title:
-        store.add("discord", title, when=at)
+        server = "" if "#" not in title else "Study Hall" if "Text" in title else "Raid Night"
+        store.add("discord", title, when=at, server=server, source="discord")
     else:
         store.add_sound("Discord", at, at + 1)
 window.new_after = 6

@@ -9,16 +9,17 @@ from PySide6.QtCore import QProcess, QRectF, Qt, QTimer
 from PySide6.QtGui import QAction, QColor, QIcon, QPainter, QPixmap
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import (
-    QAbstractItemView, QApplication, QCheckBox, QComboBox, QHBoxLayout, QHeaderView, QLabel,
-    QLineEdit, QMainWindow, QMenu, QMessageBox, QPushButton, QStackedWidget, QSystemTrayIcon,
+    QAbstractItemView, QApplication, QCheckBox, QComboBox, QHBoxLayout, QHeaderView, QInputDialog,
+    QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox, QPushButton, QStackedWidget, QSystemTrayIcon,
     QTabBar, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
-from . import recorder, setup
+from . import discord, recorder, setup
 from .alerts import Alerts
-from .cli import where
+from .cli import place, where
 from .platforms import backend
 from .store import DM, Store
 
+GUIDE = "https://github.com/BloodshedRomance/whopinged/blob/main/docs/connect-discord.md"
 ICON = str(Path(__file__).with_name("icon.png"))
 RANGES = [("Last hour", 3600), ("Last 24 hours", 86400), ("Last 7 days", 604800), ("All time", 0)]
 SOCKET = f"whopinged-{getpass.getuser()}"
@@ -75,7 +76,7 @@ class Window(QMainWindow):
     def __init__(self, store):
         super().__init__()
         self.store = store
-        self.last = -1
+        self.last = None
         self.new_after = int(store.get("seen", "0"))
         self.alerts = Alerts()
         self.alerted = store.last_id()
@@ -102,11 +103,16 @@ class Window(QMainWindow):
         filters = QHBoxLayout()
         filters.addWidget(self.search, 1)
         filters.addWidget(self.range)
+        self.link = QPushButton()
+        self.link.clicked.connect(self.link_clicked)
+        filters.addWidget(self.link)
+        self.linking = QProcess(self)
+        self.linking.finished.connect(self.link_finished)
 
-        self.history = table(["Time", "Channel", "From", "Message"], 2)
-        places = ["Channel or conversation", "Category", "Last ping"]
-        self.new = table(["New", *places], 1)
-        self.top = table(["Pings", *places], 1)
+        self.history = table(["Time", "Server", "Channel", "From", "Message"], 3)
+        places = ["Server", "Channel or conversation", "Last ping"]
+        self.new = table(["New", *places], 2)
+        self.top = table(["Pings", *places], 2)
         for view in (self.new, self.top):
             view.cellDoubleClicked.connect(self.show_place)
         # A QTabWidget draws a box that cuts through the tab buttons on a Mac.
@@ -188,16 +194,18 @@ class Window(QMainWindow):
 
     def poll(self):
         last = self.store.last_id()
-        if last != self.last:
-            self.last = last
+        state = last, self.store.version()
+        if state != self.last:
+            self.last = state
             self.reload()
-            self.send_alerts()
+        self.send_alerts()
         if self.isActiveWindow() and int(self.store.get("seen", "0")) != last:
             self.store.mark_seen()
         self.update_tray()
 
     def send_alerts(self):
-        pings = self.store.pings(after=self.alerted)
+        # Wait a moment, because the server name can arrive just after the popup.
+        pings = [p for p in self.store.pings(after=self.alerted) if p["time"] < time.time() - 1.5]
         if not pings:
             return
         self.alerted = pings[0]["id"]
@@ -223,10 +231,11 @@ class Window(QMainWindow):
         since = time.time() - seconds if seconds else 0
         words = self.search.text()
         pings = self.store.pings(words, since)
-        self.history.setColumnHidden(3, not any(p["body"] for p in pings))
+        self.history.setColumnHidden(4, not any(p["body"] for p in pings))
+        self.history.setColumnHidden(1, not any(p["server"] for p in pings))
         self.history.setRowCount(len(pings))
         for r, ping in enumerate(pings):
-            cells = (when(ping["time"]), where(ping), ping["sender"], ping["body"])
+            cells = (when(ping["time"]), ping["server"], place(ping), ping["sender"], ping["body"])
             for c, text in enumerate(cells):
                 item = QTableWidgetItem(text)
                 if ping["id"] > self.new_after:
@@ -243,18 +252,32 @@ class Window(QMainWindow):
 
     def fill_places(self, view, places):
         view.setRowCount(len(places))
-        for r, place in enumerate(places):
-            kind = place["category"] if place["channel"] or place["sound"] else DM
-            for c, text in enumerate((str(place["count"]), place["place"], kind, when(place["last"]))):
+        for r, row in enumerate(places):
+            direct = not row["channel"] and not row["sound"]
+            name = f"{row['place']} ({DM.lower()})" if direct else place(row)
+            for c, text in enumerate((str(row["count"]), row["server"], name, when(row["last"]))):
                 view.setItem(r, c, QTableWidgetItem(text))
+            words = "" if row["sound"] else f"{row['server']} {row['place']}".strip()
+            view.item(r, 0).setData(Qt.UserRole, words)
+        view.setColumnHidden(1, not any(row["server"] for row in places))
 
     def check(self):
         """Explain why pings can be missing."""
         self.problem = ""
+        connected = discord.load() is not None
+        self.link.setText("Disconnect Discord" if connected else "Connect to Discord…")
+        self.link.setToolTip("Adds the server name to each ping.")
+        if self.linking.state() != QProcess.NotRunning:
+            return
         if not recorder.running():
             self.problem = "recorder"
             self.notice.setText("Not recording. Start the background recorder to track pings.")
             self.notice_button.setText("Start recording")
+        elif connected and self.store.get("discord").startswith("refused"):
+            self.problem = "link"
+            self.notice.setText("Discord no longer accepts the connection, so server names are "
+                                "missing. Disconnect, then connect again.")
+            self.notice_button.setText("Disconnect")
         elif self.store.get("access"):
             self.problem = "access"
             self.notice.setText(
@@ -281,7 +304,9 @@ class Window(QMainWindow):
     # Actions
 
     def notice_clicked(self):
-        if self.problem == "access":
+        if self.problem == "link":
+            self.link_clicked()
+        elif self.problem == "access":
             backend.open_settings()
         elif self.problem == "recorder" and not LINUX:
             self.start_recorder()
@@ -316,9 +341,41 @@ class Window(QMainWindow):
             self.login.setChecked(not on)
             self.login.blockSignals(False)
 
+    def link_clicked(self):
+        if self.linking.state() != QProcess.NotRunning:
+            self.linking.kill()
+            return
+        if discord.load() is not None:
+            if self.confirm("Disconnect from Discord? New pings won't show the server name."):
+                program, *args = setup.command("disconnect")
+                self.linking.start(program, args)
+            return
+        dialog = QInputDialog(self)
+        dialog.setWindowTitle("Connect to Discord")
+        dialog.setLabelText(
+            "This adds the server name to each ping. It takes a free Discord application of your "
+            f'own.<br><a href="{GUIDE}">Follow the 2-minute guide</a>, then paste its client ID:')
+        dialog.findChild(QLabel).setOpenExternalLinks(True)
+        dialog.setTextValue(self.store.get("client_id"))
+        client_id = dialog.textValue().strip() if dialog.exec() else ""
+        if client_id:
+            self.store.set("client_id", client_id)
+            program, *args = setup.command("connect", client_id)
+            self.linking.start(program, args)
+            self.link.setText("Cancel")
+            self.notice.setText("Look at Discord and click Authorize.")
+            self.notice_button.hide()
+            self.notice_box.show()
+
+    def link_finished(self, code, _status):
+        self.notice_button.show()
+        error = bytes(self.linking.readAllStandardError()).decode(errors="replace").strip()
+        if code and error:
+            QMessageBox.warning(self, "WhoPinged", error)
+        self.check()
+
     def show_place(self, row, _column):
-        place = self.sender().item(row, 1).text()
-        self.search.setText(place)
+        self.search.setText(self.sender().item(row, 0).data(Qt.UserRole))
         self.tabs.setCurrentIndex(1)
 
     def toggle_text(self, on):

@@ -62,6 +62,8 @@ jobs:
         run: |
           dist/WhoPinged/whopinged-cli.exe --version
           if ($LASTEXITCODE) { exit 1 }
+          $doctor = dist/WhoPinged/whopinged-cli.exe doctor; $doctor
+          if (-not ($doctor -match "discord.com: ok")) { exit 1 }
           python tests/smoke.py dist/WhoPinged/WhoPinged.exe
           if ($LASTEXITCODE) { exit 1 }
           Compress-Archive dist/WhoPinged ${{ matrix.name }}.zip
@@ -70,6 +72,8 @@ jobs:
         run: |
           codesign --verify --deep --strict dist/WhoPinged.app
           dist/WhoPinged.app/Contents/MacOS/WhoPinged --version
+          dist/WhoPinged.app/Contents/MacOS/WhoPinged doctor | tee doctor.txt
+          grep -q "discord.com: ok" doctor.txt
           python tests/smoke.py dist/WhoPinged.app/Contents/MacOS/WhoPinged
           ditto -c -k --keepParent dist/WhoPinged.app ${{ matrix.name }}.zip
       - run: python tests/screenshots.py screenshots

@@ -4,7 +4,8 @@ import sys
 import threading
 import time
 
-from .platforms import NoAccess, backend
+from . import discord
+from .platforms import NoAccess, backend, clean
 from .store import Store, data_dir
 
 # Longer sounds are calls, streams and videos.
@@ -45,6 +46,29 @@ def watch_sounds():
             store.add_sound(app, start, end)
 
 
+def watch_discord():
+    """Add server names while Discord is connected. Runs in its own thread."""
+    store = Store()
+    store.set("discord", "")
+    while True:
+        wait = 5
+        try:
+            for ping in discord.notifications():
+                if ping is None:
+                    store.set("discord", "connected")
+                else:
+                    title, body, server = ping
+                    store.add("discord", clean(title), clean(body), server=clean(server),
+                              source="discord")
+            store.set("discord", "")
+        except discord.Refused as error:
+            store.set("discord", f"refused: {error}")
+            wait = 60
+        except discord.DiscordError as error:
+            store.set("discord", f"waiting: {error}")
+        time.sleep(wait)
+
+
 def record():
     held = lock()
     if held is None:
@@ -53,6 +77,7 @@ def record():
     store = Store()
     store.set("access", "")
     threading.Thread(target=watch_sounds, daemon=True).start()
+    threading.Thread(target=watch_discord, daemon=True).start()
     try:
         while True:
             try:
