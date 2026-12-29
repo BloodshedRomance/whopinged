@@ -2,11 +2,13 @@
 
 **Are you absolutely fed the f\*\*k up with Discord notifications not telling you where the actual f\*\*k they came from?**
 
-Well, I f\*\*\*ing was. So here's an app to tell you who the f\*\*k is causing your notifications to annoy the f\*\*\*ing s\*\*t out of you.
+Well, I f\*\*\*ing was. *Ding.* Who was that? No idea. *Ding ding ding.* Which server? Go f\*\*k yourself, that's which server. So I got to click through every single one of them, one by one, looking for whichever channel wouldn't shut the f\*\*k up. I had almost everything muted. **It still wouldn't stop.**
 
-## Double-click a ping. Land on the message.
+I shouldn't have had to build this. Nobody should have to install a whole separate app to find out who messaged them. But here we f\*\*\*ing are.
 
-WhoPinged shows the **server**, the **channel** and **who it was**. Double-click the ping, and Discord jumps straight to that exact message. No more digging through server after server to find it.
+## Double-click the ping. Go to the damn message. That's it. That's all I wanted.
+
+WhoPinged tells you the **server**, the **channel** and **who the f\*\*k it was**. Double-click it, and Discord goes straight to that exact message. Not the server. Not "somewhere in here, good luck". **The message.**
 
 It keeps a searchable history of your Discord notifications on Windows, macOS and Linux, so you can see who pinged you, in which server and channel, and which channels ping you the most.
 
@@ -76,7 +78,7 @@ whopinged setup
 
 ## How it works
 
-Discord knows the server, channel and message behind every ping. It just doesn't put the server in the popup.
+Here's the part that really pisses me off: **Discord knew the whole f\*\*\*ing time.** It knows the exact server, channel and message behind every single ping. It just doesn't bother putting the server in the popup. So WhoPinged asks it:
 
 1. The Discord app on your computer lets other programs connect to it, if you allow them. You do that once, by clicking **Authorize**.
 2. For each ping, Discord tells WhoPinged who sent it, and the ID numbers of its channel and message.
