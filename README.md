@@ -1,8 +1,8 @@
 # WhoPinged
 
-**Are you absolutely fed the fuck up with Discord notifications not telling you where the actual fuck they came from?**
+**Are you absolutely fed the f\*\*k up with Discord notifications not telling you where the actual f\*\*k they came from?**
 
-Well, I fucking was. So here's an app to tell you who the fuck is causing your notifications to annoy the fucking shit out of you.
+Well, I f\*\*\*ing was. So here's an app to tell you who the f\*\*k is causing your notifications to annoy the f\*\*\*ing s\*\*t out of you.
 
 WhoPinged keeps a searchable history of your Discord notifications on Windows, macOS and Linux, so you can see who pinged you, in which server and channel, and which channels ping you the most.
 
