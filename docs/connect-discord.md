@@ -35,6 +35,8 @@ You don't need the client secret. Never share it.
 2. In WhoPinged, click **Connect to Discord…**, paste the client ID and click **OK**.
 3. Discord opens a permission window. Click **Authorize**.
 
+![The WhoPinged window that asks for the client ID](connect-client-id.png)
+
 ![Discord's permission window for WhoPinged](connect-3-authorize.png)
 
 In a terminal, `whopinged connect YOUR_CLIENT_ID` does the same.

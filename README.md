@@ -84,7 +84,9 @@ Discord makes a sound for every message. WhoPinged can tell you once when a chan
 1. In WhoPinged, tick **One alert per conversation**.
 2. In **Discord > Settings > Notifications**, turn off the message sound. Leave desktop notifications on, because WhoPinged reads those.
 
-The **New** tab lists every ping since you last looked. Click a column heading to sort by it.
+The **New** tab lists every ping since you last looked. Click a column heading to sort by it. The **Noisiest** tab shows who to mute first:
+
+![Channels ranked by number of pings](docs/noisiest.png)
 
 ## Terminal commands
 

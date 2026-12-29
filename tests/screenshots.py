@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 
 os.environ["WHOPINGED_DATA"] = tempfile.mkdtemp()
-from PySide6.QtWidgets import QApplication  # noqa: E402
+from PySide6.QtWidgets import QApplication, QInputDialog  # noqa: E402
 
 from whopinged import gui  # noqa: E402
 from whopinged.store import Store  # noqa: E402
@@ -21,6 +21,7 @@ folder = Path(sys.argv[1])
 folder.mkdir(parents=True, exist_ok=True)
 gui.recorder.running = lambda: True
 gui.backend.obs_running = lambda: False
+gui.discord.load = lambda: None
 app = QApplication(sys.argv[:1])
 store = Store()
 
@@ -34,6 +35,18 @@ window = gui.Window(store)
 window.resize(820, 440)
 window.show()
 save(window, "empty")
+
+
+def show(dialog):
+    dialog.show()
+    save(dialog, "connect")
+    return 0
+
+
+QInputDialog.exec = show
+window.link_clicked()
+gui.discord.load = lambda: {}  # Connected, so that server names make sense.
+window.check()
 for i, title in enumerate(PINGS):
     at = time.time() - 47 * (len(PINGS) - i)
     if title:
