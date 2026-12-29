@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "whopinged"
+version = "0.1.0"
+description = "See which channel that Discord ping came from. A searchable notification history for Linux."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+dependencies = []
+
+[project.optional-dependencies]
+gui = ["PySide6-Essentials>=6.5"]
+
+[project.urls]
+Homepage = "https://github.com/BloodshedRomance/whopinged"
+
+[project.scripts]
+whopinged = "whopinged.cli:main"
+
+[tool.setuptools]
+packages = ["whopinged"]
+
+[tool.setuptools.package-data]
+whopinged = ["icon.svg"]

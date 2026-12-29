@@ -1,0 +1,103 @@
+import contextlib
+import csv
+import io
+import json
+import stat
+import tempfile
+import unittest
+from pathlib import Path
+
+from whopinged import cli
+from whopinged.recorder import parse
+from whopinged.store import SOUND, Store, parse_title
+
+
+def notify(app, title, body="hi", entry=None):
+    hints = {"desktop-entry": {"type": "s", "data": entry}} if entry else {}
+    return json.dumps({"type": "method_call", "payload": {
+        "type": "susssasa{sv}i", "data": [app, 0, "", title, body, [], hints, -1]}})
+
+
+class Parsing(unittest.TestCase):
+    def test_titles(self):
+        for title, expected in {
+            "Ann (#general, Text Channels)": ("Ann", "#general", "Text Channels"),
+            "Ann (#general)": ("Ann", "#general", ""),
+            "Ann (she) (#a-b, Games, etc)": ("Ann (she)", "#a-b", "Games, etc"),
+            "Ann": ("Ann", "", ""),
+            "Ann (Movie night)": ("Ann (Movie night)", "", ""),
+        }.items():
+            self.assertEqual(parse_title(title), expected)
+
+    def test_only_discord_is_recorded(self):
+        self.assertEqual(parse(notify("discord", "Ann")), ("discord", "Ann", "hi"))
+        self.assertEqual(parse(notify("", "Ann", entry="discord-canary"))[0], "discord-canary")
+        self.assertIsNotNone(parse(notify("Vesktop", "Ann")))
+        self.assertIsNone(parse(notify("Steam", "Discord sale")))
+
+    def test_bad_input_is_ignored(self):
+        for line in ("", "nope", "[]", "{}", '{"payload":{"data":[]}}', '{"payload":null}'):
+            self.assertIsNone(parse(line))
+
+    def test_control_characters_are_removed(self):
+        self.assertEqual(parse(notify("discord", "A\x1b[31m\nB"))[1], "A[31m B")
+
+
+class Storage(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.store = Store(Path(self.dir.name) / "pings.db")
+
+    def tearDown(self):
+        self.store.db.close()
+        self.dir.cleanup()
+
+    def test_private_by_default(self):
+        self.store.add("discord", "Ann", "secret")
+        self.assertEqual(self.store.pings()[0]["body"], "")
+        self.assertEqual(stat.S_IMODE(self.store.path.stat().st_mode), 0o600)
+        self.store.set("save_text", "1")
+        self.store.add("discord", "Ann", "kept")
+        self.assertEqual(self.store.pings()[0]["body"], "kept")
+        self.store.forget_text()
+        self.assertEqual(self.store.pings()[0]["body"], "")
+
+    def test_search_range_and_counts(self):
+        for i in range(3):
+            self.store.add("discord", f"User{i} (#raid, Games)", when=100 + i)
+        self.store.add("discord", "Ann", when=200)
+        self.assertEqual(len(self.store.pings("RAID user1")), 1)
+        self.assertEqual(len(self.store.pings("100%")), 0)
+        self.assertEqual(len(self.store.pings(since=150)), 1)
+        top = self.store.noisiest()
+        self.assertEqual([(r["place"], r["count"]) for r in top], [("#raid", 3), ("Ann", 1)])
+
+    def test_sound_only(self):
+        self.store.add("discord", "Ann", when=100)
+        self.assertIsNone(self.store.add_sound("Discord", 101, 102))
+        self.assertIsNone(self.store.add_sound("Discord", 97, 98.5))
+        self.assertIsNotNone(self.store.add_sound("Discord", 200, 201))
+        ping = self.store.pings()[0]
+        self.assertEqual((cli.where(ping), ping["sender"]), (SOUND, "Unknown"))
+        self.assertEqual((self.store.sounds(0), self.store.sounds(300)), (1, 0))
+
+    def test_unseen(self):
+        self.store.add("discord", "Ann")
+        self.assertEqual(self.store.unseen(), 1)
+        self.store.mark_seen()
+        self.assertEqual(self.store.unseen(), 0)
+        self.store.clear()
+        self.store.add("discord", "Bob")
+        self.assertEqual(self.store.unseen(), 1)
+
+    def test_csv_export_is_safe(self):
+        self.store.add("discord", "=1+1 (#x)")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            cli.export(self.store, "csv")
+        row = next(csv.DictReader(io.StringIO(out.getvalue())))
+        self.assertEqual(row["sender"], "'=1+1")
+
+
+if __name__ == "__main__":
+    unittest.main()
