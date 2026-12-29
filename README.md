@@ -36,17 +36,21 @@ Full Disk Access is a big permission. macOS has no smaller one that lets an app 
 
 ### Linux
 
-You need systemd, Python 3.10 or newer, and PySide6. Sound tracking also needs `pactl`, which works with PipeWire and PulseAudio.
-
-On Arch, CachyOS and similar:
+**Arch, CachyOS and similar:** install [`whopinged`](https://aur.archlinux.org/packages/whopinged) from the AUR:
 
 ```sh
-sudo pacman -S --needed python-pipx pyside6 libpulse
-pipx install --system-site-packages git+https://github.com/BloodshedRomance/whopinged
-whopinged setup
+paru -S whopinged
 ```
 
-On other distributions, let pipx install PySide6:
+Or download the `.pkg.tar.zst` file from [Releases](https://github.com/BloodshedRomance/whopinged/releases) and install it with pacman:
+
+```sh
+sudo pacman -U whopinged-*.pkg.tar.zst
+```
+
+Then open WhoPinged and press **Start recording**, or run `whopinged setup`.
+
+**Other distributions:** you need systemd and Python 3.10 or newer. Sound tracking also needs `pactl`, which works with PipeWire and PulseAudio. Install with [pipx](https://pipx.pypa.io), which keeps Python apps separate from your system:
 
 ```sh
 pipx install "whopinged[gui] @ git+https://github.com/BloodshedRomance/whopinged"
