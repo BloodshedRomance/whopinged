@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
     QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox, QPushButton, QStackedWidget, QSystemTrayIcon,
     QTabBar, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
-from . import discord, recorder, setup
+from . import DISCLAIMER, __version__, discord, recorder, setup
 from .alerts import Alerts
 from .cli import place, where
 from .platforms import backend
@@ -117,7 +117,7 @@ class Window(QMainWindow):
         filters = QHBoxLayout()
         filters.addWidget(self.search, 1)
         filters.addWidget(self.range)
-        self.link = QPushButton()
+        self.link = QPushButton("Connect to Discord…")
         self.link.clicked.connect(self.link_clicked)
         filters.addWidget(self.link)
         self.linking = QProcess(self)
@@ -377,7 +377,8 @@ class Window(QMainWindow):
         dialog.setWindowTitle("Connect to Discord")
         dialog.setLabelText(
             "This adds the server name to each ping. It takes a free Discord application of your "
-            f'own.<br><a href="{GUIDE}">Follow the 2-minute guide</a>, then paste its client ID:')
+            f'own.<br><a href="{GUIDE}">Follow the 2-minute guide</a>, then paste its client ID:'
+            f"<br><small>{DISCLAIMER}</small>")
         dialog.findChild(QLabel).setOpenExternalLinks(True)
         dialog.setTextValue(self.store.get("client_id"))
         client_id = dialog.textValue().strip() if dialog.exec() else ""
@@ -430,9 +431,18 @@ class Window(QMainWindow):
             self.menu.addAction("No pings yet").setEnabled(False)
         self.menu.addSeparator()
         self.menu.addAction("Open WhoPinged", self.present)
+        self.menu.addAction("About WhoPinged", self.about)
         quit_action = QAction("Quit", self.menu)
         quit_action.triggered.connect(QApplication.quit)
         self.menu.addAction(quit_action)
+
+    def about(self):
+        home = "https://github.com/BloodshedRomance/whopinged"
+        QMessageBox.about(
+            self, "About WhoPinged",
+            f"<b>WhoPinged {__version__}</b><p>See where Discord notifications came from.</p>"
+            f'<p><a href="{home}">{home}</a><br>Free software under the GPL, version 3 or later.</p>'
+            f"<p>{DISCLAIMER}</p>")
 
     def tray_clicked(self, reason):
         if reason == QSystemTrayIcon.Trigger and not MAC:  # A Mac click opens the menu.
