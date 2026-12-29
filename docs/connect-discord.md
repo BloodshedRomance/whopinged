@@ -1,6 +1,6 @@
-# Show the server name
+# Show the server name and open messages
 
-Discord's popups name the channel but not the server. If you connect WhoPinged to the Discord app, each ping shows both, such as `My Server > #general`. It works for every server you're in, and you don't need to be an admin.
+Discord's popups name the channel but not the server. If you connect WhoPinged to the Discord app, each ping shows both, such as `My Server > #general`. Double-clicking a ping opens its message in Discord. It works for every server you're in, and you don't need to be an admin.
 
 It's optional, and takes about two minutes. **You only create the Discord application once.** Every computer you use shares it.
 

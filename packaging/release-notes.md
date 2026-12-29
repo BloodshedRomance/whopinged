@@ -1,16 +1,9 @@
 See which server and channel that Discord ping came from.
 
-**New in 0.2.1**
-- **On a Mac, Full Disk Access is now optional.** Connecting to Discord is enough, and the warning goes away once you do
-- Fixed pings that could be skipped on a Mac if its notifications couldn't be read for a moment
-- A purple bell icon, and an **About WhoPinged** window
-- Fixed the connect button being blank for two seconds
-
-**New since 0.2.0 beta 1**
-- **Server names:** [connect WhoPinged to Discord](https://github.com/BloodshedRomance/whopinged/blob/main/docs/connect-discord.md) to see `My Server > #general`
-- **One alert per conversation**, instead of one per message
-- **New tab:** every ping since you last looked, each with its time
-- **Sorting:** click any column heading
+**New in 0.3.0**
+- **Open the message itself.** Double-click a ping and Discord jumps to that exact message. The **Open message** button, the tray menu and alerts do the same. You need to [connect WhoPinged to Discord](https://github.com/BloodshedRomance/whopinged/blob/main/docs/connect-discord.md), and it works for pings that arrive after you update
+- **Drag columns to any width.** WhoPinged remembers them
+- Point at a long message to read all of it, if you save message text
 
 | Your computer | Download |
 |---|---|

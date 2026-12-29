@@ -42,7 +42,7 @@ def follow(store):
 
 
 def export(store, kind):
-    columns = ["time", "app", "title", "sender", "server", "channel", "category", "body", "sound"]
+    columns = ["time", "app", "title", "sender", "server", "channel", "category", "body", "sound", "link"]
     rows = [{c: p[c] for c in columns} for p in reversed(store.pings(limit=-1))]
     for row in rows:
         row["time"] = time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime(row["time"]))

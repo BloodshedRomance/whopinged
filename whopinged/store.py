@@ -59,11 +59,14 @@ class Store:
                 " time REAL NOT NULL, app TEXT NOT NULL, title TEXT NOT NULL,"
                 " sender TEXT NOT NULL, channel TEXT NOT NULL, category TEXT NOT NULL,"
                 " body TEXT NOT NULL DEFAULT '', sound INTEGER NOT NULL DEFAULT 0,"
-                " server TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT 'popup')")
+                " server TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT 'popup',"
+                " link TEXT NOT NULL DEFAULT '')")
             columns = [row["name"] for row in self.db.execute("PRAGMA table_info(pings)")]
             if "server" not in columns:  # Made by 0.2.0 beta 1.
                 self.db.execute("ALTER TABLE pings ADD COLUMN server TEXT NOT NULL DEFAULT ''")
                 self.db.execute("ALTER TABLE pings ADD COLUMN source TEXT NOT NULL DEFAULT 'popup'")
+            if "link" not in columns:  # Made before 0.3.0.
+                self.db.execute("ALTER TABLE pings ADD COLUMN link TEXT NOT NULL DEFAULT ''")
             self.db.execute(
                 "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
 
@@ -75,11 +78,11 @@ class Store:
         with self.db:
             self.db.execute("INSERT OR REPLACE INTO settings VALUES (?, ?)", (key, str(value)))
 
-    def add(self, app, title, body="", when=None, server="", source="popup"):
+    def add(self, app, title, body="", when=None, server="", source="popup", link=""):
         """Save a ping. The message text is kept only if the user turned that on.
 
         The same ping can arrive twice: as a popup, and from the Discord connection with the
-        server name. The second one completes the first.
+        server name and a link to the message. The second one completes the first.
         """
         if self.get("save_text") != "1":
             body = ""
@@ -95,13 +98,15 @@ class Store:
                  when - 10, when + 10)).fetchone()
             if twin:
                 self.db.execute(
-                    "UPDATE pings SET source = 'both', server = CASE ? WHEN '' THEN server ELSE ? END"
-                    " WHERE id = ?", (plain(server), plain(server), twin["id"]))
+                    "UPDATE pings SET source = 'both', server = CASE ? WHEN '' THEN server ELSE ? END,"
+                    " link = CASE ? WHEN '' THEN link ELSE ? END WHERE id = ?",
+                    (plain(server), plain(server), link, link, twin["id"]))
                 return twin["id"]
             return self.db.execute(
                 "INSERT INTO pings (time, app, title, sender, channel, category, body, server,"
-                " source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (when, app, plain(title), *parse_title(title), plain(body), plain(server), source),
+                " source, link) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (when, app, plain(title), *parse_title(title), plain(body), plain(server), source,
+                 link),
             ).lastrowid
 
     def add_sound(self, app, start, end):

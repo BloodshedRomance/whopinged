@@ -101,7 +101,7 @@ class FakeDiscord:
         if kind == 0:
             return self.reply({"evt": "READY"})
         ping = {"evt": "NOTIFICATION_CREATE", "data": {
-            "channel_id": "5", "title": "Ann (#a)", "body": "hi"}}
+            "channel_id": "5", "title": "Ann (#a)", "body": "hi", "message": {"id": "7"}}}
         answers = {"GET_CHANNEL": {"guild_id": "9"}, "GET_GUILD": {"name": "Club"}}
         if message["cmd"] == "SUBSCRIBE":
             self.reply(ping)
@@ -137,7 +137,8 @@ class DiscordConnection(unittest.TestCase):
                 self.assertEqual(stat.S_IMODE(discord.token_file().stat().st_mode), 0o600)
             events = discord.notifications()
             self.assertIsNone(next(events))
-            self.assertEqual(next(events), ("Ann (#a)", "hi", "Club"))
+            self.assertEqual(next(events), 
+                             ("Ann (#a)", "hi", "Club", "discord://discord.com/channels/9/5/7"))
             with self.assertRaises(discord.DiscordError):
                 next(events)
 
@@ -230,6 +231,22 @@ class Storage(unittest.TestCase):
         self.assertEqual([p["server"] for p in self.store.pings()], ["Club"] * 4)
         self.assertEqual(cli.where(self.store.pings()[0]), "Club > #a")
         self.assertEqual(len(self.store.pings("club #a")), 4)
+
+    def test_links(self):
+        data = {"channel_id": "5", "message": {"id": "7"}}
+        link = discord.message_link(data, None)
+        self.assertEqual(link, "discord://discord.com/channels/@me/5/7")
+        self.assertEqual(discord.message_link({"channel_id": "5"}, "9"), "")
+        try:
+            from PySide6.QtCore import QUrl
+        except ImportError:
+            pass  # Only the window needs Qt.
+        else:
+            self.assertEqual(QUrl(link, QUrl.StrictMode).toString(), link)
+        self.assertEqual(discord.message_link({**data, "channel_id": "5/../x"}, "9"), "")
+        self.store.add("discord", "Ann", when=100, source="discord", link=link)
+        self.store.add("discord", "Ann", when=100.5)
+        self.assertEqual([p["link"] for p in self.store.pings()], [link])
 
     def test_older_history_is_kept(self):
         path = Path(self.dir.name) / "old.db"

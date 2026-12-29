@@ -1,16 +1,18 @@
 """The WhoPinged window and tray icon."""
 import getpass
+import html
+import json
 import subprocess
 import sys
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QProcess, QRectF, Qt, QTimer
-from PySide6.QtGui import QAction, QColor, QIcon, QPainter, QPixmap
+from PySide6.QtCore import QProcess, QRectF, Qt, QTimer, QUrl
+from PySide6.QtGui import QAction, QColor, QDesktopServices, QIcon, QPainter, QPixmap
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import (
-    QAbstractItemView, QApplication, QCheckBox, QComboBox, QHBoxLayout, QHeaderView, QInputDialog,
-    QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox, QPushButton, QStackedWidget, QSystemTrayIcon,
+    QAbstractItemView, QApplication, QCheckBox, QComboBox, QGridLayout, QHBoxLayout, QHeaderView,
+    QInputDialog,    QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox, QPushButton, QStackedWidget, QSystemTrayIcon,
     QTabBar, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from . import DISCLAIMER, __version__, discord, recorder, setup
@@ -66,24 +68,49 @@ class Cell(QTableWidgetItem):
         return self.value < other.value
 
 
-def table(headers, stretch):
-    """A table that starts sorted by its first column, highest or newest first."""
-    view = QTableWidget(0, len(headers))
-    view.setHorizontalHeaderLabels(headers)
-    view.verticalHeader().hide()
-    view.setEditTriggers(QAbstractItemView.NoEditTriggers)
-    view.setSelectionBehavior(QAbstractItemView.SelectRows)
-    view.setAlternatingRowColors(True)
-    view.setShowGrid(False)
-    header = view.horizontalHeader()
-    header.setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
-    header.setHighlightSections(False)
-    header.setMinimumSectionSize(90)
-    header.setSectionResizeMode(QHeaderView.ResizeToContents)
-    header.setSectionResizeMode(stretch, QHeaderView.Stretch)
-    view.sortByColumn(0, Qt.DescendingOrder)
-    view.setSortingEnabled(True)
-    return view
+class Table(QTableWidget):
+    """A table that starts sorted by its first column, highest or newest first.
+
+    Columns fit their contents until the user drags one. The last one fills the window.
+    """
+    WIDEST = 260  # Only for columns that the user hasn't resized.
+
+    def __init__(self, name, headers, store):
+        super().__init__(0, len(headers))
+        self.store, self.setting = store, f"widths_{name}"
+        self.widths = {int(c): w for c, w in json.loads(store.get(self.setting, "{}")).items()}
+        self.setHorizontalHeaderLabels(headers)
+        self.verticalHeader().hide()
+        self.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.setAlternatingRowColors(True)
+        self.setShowGrid(False)
+        self.setWordWrap(False)
+        header = self.horizontalHeader()
+        header.setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        header.setHighlightSections(False)
+        header.setMinimumSectionSize(50)
+        header.setSectionResizeMode(QHeaderView.Interactive)
+        header.setStretchLastSection(True)
+        header.sectionResized.connect(self.resized)
+        self.sortByColumn(0, Qt.DescendingOrder)
+        self.setSortingEnabled(True)
+
+    def last_column(self):
+        return max(c for c in range(self.columnCount()) if not self.isColumnHidden(c))
+
+    def resized(self, column, _old, width):
+        # The header also reports the changes that fit() and the window make.
+        if QApplication.mouseButtons() & Qt.LeftButton and column != self.last_column():
+            self.widths[column] = width
+            self.store.set(self.setting, json.dumps(self.widths))
+
+    def fit(self):
+        for column in range(self.last_column()):
+            if not self.isColumnHidden(column):
+                fitting = max(self.sizeHintForColumn(column),
+                              self.horizontalHeader().sectionSizeHint(column), 90)
+                self.setColumnWidth(column, self.widths.get(column, min(fitting, self.WIDEST)))
 
 
 class Window(QMainWindow):
@@ -94,6 +121,7 @@ class Window(QMainWindow):
         self.new_after = int(store.get("seen", "0"))
         self.alerts = Alerts()
         self.alerted = store.last_id()
+        self.alert_link = ""
         self.setWindowTitle("WhoPinged")
         self.resize(860, 560)
 
@@ -124,10 +152,18 @@ class Window(QMainWindow):
         self.linking.finished.connect(self.link_finished)
 
         columns = ["Time", "Server", "Channel", "From", "Message"]
-        self.new = table(columns, 3)
-        self.history = table(columns, 3)
-        self.top = table(["Pings", "Server", "Channel or conversation", "Last ping"], 2)
+        self.new = Table("new", columns, store)
+        self.history = Table("history", columns, store)
+        self.top = Table("top", ["Pings", "Server", "Channel or conversation", "Last ping"], store)
         self.top.cellDoubleClicked.connect(self.show_place)
+        self.open_button = QPushButton("Open message", enabled=False)
+        self.open_button.setToolTip("Opens the selected ping's message in Discord. "
+                                    "Double-clicking a ping does the same.")
+        self.open_button.clicked.connect(self.open_selected)
+        for view in (self.new, self.history):
+            view.setSelectionMode(QAbstractItemView.SingleSelection)
+            view.itemSelectionChanged.connect(self.update_open_button)
+            view.cellDoubleClicked.connect(self.open_selected)
         # A QTabWidget draws a box that cuts through the tab buttons on a Mac.
         self.tabs = QTabBar()
         self.tabs.setDrawBase(False)
@@ -138,6 +174,10 @@ class Window(QMainWindow):
             self.tabs.addTab(name)
             self.pages.addWidget(page)
         self.tabs.currentChanged.connect(self.pages.setCurrentIndex)
+        self.tabs.currentChanged.connect(self.update_open_button)
+        tab_row = QGridLayout()  # Both in one cell, so the button doesn't push the tabs aside.
+        tab_row.addWidget(self.tabs, 0, 0, Qt.AlignHCenter if MAC else Qt.AlignLeft)
+        tab_row.addWidget(self.open_button, 0, 0, Qt.AlignRight | Qt.AlignVCenter)
 
         self.save_text = QCheckBox("Save message text")
         self.save_text.setToolTip("Off by default. Text is stored only on this computer.")
@@ -169,7 +209,7 @@ class Window(QMainWindow):
         layout = QVBoxLayout(body)
         layout.addWidget(self.notice_box)
         layout.addLayout(filters)
-        layout.addWidget(self.tabs, 0, Qt.AlignHCenter if MAC else Qt.AlignLeft)
+        layout.addLayout(tab_row)
         layout.addWidget(self.pages, 1)
         layout.addLayout(bottom)
         self.setCentralWidget(body)
@@ -182,7 +222,7 @@ class Window(QMainWindow):
             self.fill_menu()
             self.tray.setContextMenu(self.menu)
             self.tray.activated.connect(self.tray_clicked)
-            self.tray.messageClicked.connect(self.present)
+            self.tray.messageClicked.connect(self.alert_clicked)
             self.tray.show()
 
         # Linux has a recorder service. Elsewhere this app runs the recorder.
@@ -228,6 +268,7 @@ class Window(QMainWindow):
                              for p in starts[:5])
             if len(starts) > 5:
                 text += f"\nand {len(starts) - 5} more"
+            self.alert_link = starts[0]["link"] if len(starts) == 1 else ""
             self.tray.showMessage("New messages", text, QIcon(ICON))
             QApplication.beep()
 
@@ -253,12 +294,15 @@ class Window(QMainWindow):
         self.status.setText(f"{total} ping{'' if total == 1 else 's'}{shown}")
 
     def fill_pings(self, view, pings):
+        selected = self.selected(view)
         view.setSortingEnabled(False)  # Otherwise rows move while they are filled in.
+        view.clearSelection()
         view.setColumnHidden(4, not any(p["body"] for p in pings))
         view.setColumnHidden(1, not any(p["server"] for p in pings))
         view.setRowCount(len(pings))
         for r, ping in enumerate(pings):
-            cells = (when(ping["time"]), ping["server"], place(ping), ping["sender"], ping["body"])
+            cells = (when(ping["time"]), ping["server"], place(ping), ping["sender"],
+                     " ".join(ping["body"].split()))
             for c, text in enumerate(cells):
                 item = Cell(text, (ping["time"], ping["id"]) if c == 0 else None)
                 if view is self.history and ping["id"] > self.new_after:
@@ -266,7 +310,16 @@ class Window(QMainWindow):
                     font.setBold(True)
                     item.setFont(font)
                 view.setItem(r, c, item)
+            view.item(r, 0).setData(Qt.UserRole, (ping["id"], ping["link"]))
+            if ping["body"]:  # Long messages don't fit in the column.
+                view.item(r, 4).setToolTip(f"<p>{html.escape(ping['body'])}</p>")
         view.setSortingEnabled(True)
+        view.fit()
+        if selected:  # New pings move the rows, so find the same ping again.
+            for r in range(view.rowCount()):
+                if view.item(r, 0).data(Qt.UserRole)[0] == selected[0]:
+                    view.selectRow(r)
+                    break
 
     def fill_places(self, places):
         view = self.top
@@ -283,6 +336,7 @@ class Window(QMainWindow):
             view.item(r, 0).setData(Qt.UserRole, words)
         view.setColumnHidden(1, not any(row["server"] for row in places))
         view.setSortingEnabled(True)
+        view.fit()
 
     def check(self):
         """Explain why pings can be missing."""
@@ -398,6 +452,37 @@ class Window(QMainWindow):
             QMessageBox.warning(self, "WhoPinged", error)
         self.check()
 
+    @staticmethod
+    def selected(view):
+        """The (id, link) of the selected ping, or None."""
+        rows = view.selectionModel().selectedRows()
+        return tuple(view.item(rows[0].row(), 0).data(Qt.UserRole)) if rows else None
+
+    def update_open_button(self):
+        view = self.pages.currentWidget()
+        self.open_button.setVisible(view is not self.top)
+        ping = None if view is self.top else self.selected(view)
+        self.open_button.setEnabled(bool(ping and ping[1]))
+
+    def open_selected(self):
+        ping = self.selected(self.pages.currentWidget())
+        if ping and ping[1]:
+            self.open_message(ping[1])
+        elif ping:
+            QMessageBox.information(
+                self, "WhoPinged", "WhoPinged doesn't know which message this was. It can open "
+                "pings that arrive while it's connected to Discord.")
+
+    def open_message(self, link):
+        if not QDesktopServices.openUrl(QUrl(link, QUrl.StrictMode)):
+            QMessageBox.warning(self, "WhoPinged", "Could not open the Discord app.")
+
+    def alert_clicked(self):
+        if self.alert_link:
+            self.open_message(self.alert_link)
+        else:
+            self.present()
+
     def show_place(self, row, _column):
         self.search.setText(self.top.item(row, 0).data(Qt.UserRole))
         self.tabs.setCurrentIndex(1)
@@ -426,7 +511,9 @@ class Window(QMainWindow):
             text = f"{when(ping['time'])}  {where(ping)}  {ping['sender']}"
             if len(text) > 80:
                 text = text[:79] + "…"
-            self.menu.addAction(text.replace("&", "&&"), self.present)
+            link = ping["link"]
+            self.menu.addAction(text.replace("&", "&&"),
+                                (lambda link=link: self.open_message(link)) if link else self.present)
         if not pings:
             self.menu.addAction("No pings yet").setEnabled(False)
         self.menu.addSeparator()
