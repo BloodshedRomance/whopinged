@@ -75,7 +75,7 @@ Only the popup says where a ping came from. For a sound on its own, WhoPinged ca
 
 ## Server names
 
-Popups name the channel but not the server. To see `My Server > #general`, click **Connect to Discord…** and follow the [2-minute guide](docs/connect-discord.md). You need a free Discord application of your own, because Discord doesn't let unapproved apps do this for everyone.
+Popups name the channel but not the server. To see `My Server > #general`, click **Connect to Discord…** and follow the [2-minute guide](docs/connect-discord.md). You need a free Discord application of your own, because Discord doesn't let unapproved apps do this for everyone. You make it once, then use the same client ID on [all your computers](docs/connect-discord.md#add-another-computer).
 
 ## Too many pings?
 
@@ -84,7 +84,9 @@ Discord makes a sound for every message. WhoPinged can tell you once when a chan
 1. In WhoPinged, tick **One alert per conversation**.
 2. In **Discord > Settings > Notifications**, turn off the message sound. Leave desktop notifications on, because WhoPinged reads those.
 
-The **New** tab lists every ping since you last looked. Click a column heading to sort by it.
+The **New** tab lists every ping since you last looked. Click a column heading to sort by it. The **Noisiest** tab shows who to mute first:
+
+![Channels ranked by number of pings](docs/noisiest.png)
 
 ## Terminal commands
 
