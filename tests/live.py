@@ -50,7 +50,15 @@ def main():
     recorder = subprocess.Popen([sys.executable, "-m", "whopinged", "record"])
     try:
         time.sleep(6)
-        print("sound:", subprocess.run(play(tone)).returncode, flush=True)
+        player = subprocess.Popen(play(tone))
+        if sys.platform == "darwin":
+            from whopinged.platforms.macos import CoreAudio
+            audio = CoreAudio()
+            for _ in range(4):
+                time.sleep(0.4)
+                print("audio:", [(audio.name(i), audio.is_playing(i))
+                                 for i in audio.processes() or []], flush=True)
+        played = player.wait() == 0
         time.sleep(6)
         print("popup:", subprocess.run(SENDERS[sys.platform]).returncode, flush=True)
         time.sleep(6)
@@ -58,9 +66,14 @@ def main():
         store = Store()
         titles = [p["title"] for p in store.pings()]
         print("access:", store.get("access") or "ok", "saved:", titles)
-        print("POPUP", "PASS" if titles.count(TITLE) == 1 else "FAIL")
-        print("SOUND", "PASS" if titles.count(SOUND) == 1 else "FAIL")
-        return 0 if sorted(titles) == sorted([TITLE, SOUND]) else 1
+        # The recorder can't be judged where the computer has no speaker or refuses access.
+        failed = False
+        for name, title, possible in (("POPUP", TITLE, not store.get("access")),
+                                      ("SOUND", SOUND, played)):
+            passed = titles.count(title) == 1
+            print(name, "PASS" if passed else "FAIL" if possible else "SKIPPED, not possible here")
+            failed |= possible and not passed
+        return int(failed)
     finally:
         recorder.kill()
 

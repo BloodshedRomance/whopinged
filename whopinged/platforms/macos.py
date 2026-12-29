@@ -91,6 +91,8 @@ class CoreAudio:
             ctypes.c_uint32, address, ctypes.c_uint32, ctypes.c_void_p, size]
         self.audio.AudioObjectGetPropertyData.argtypes = [
             ctypes.c_uint32, address, ctypes.c_uint32, ctypes.c_void_p, size, ctypes.c_void_p]
+        self.system = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
+        self.system.proc_name.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_uint32]
         self.cf.CFStringGetCString.argtypes = [
             ctypes.c_void_p, ctypes.c_char_p, ctypes.c_long, ctypes.c_uint32]
         self.cf.CFStringGetCString.restype = ctypes.c_bool
@@ -113,22 +115,30 @@ class CoreAudio:
         used = self.get(1, "prs#", items)
         return [] if used is None else list(items[:used // 4])
 
-    def bundle(self, item):
+    def name(self, item):
+        """The bundle id, or the process name for programs without one."""
         ref = ctypes.c_void_p()
         if self.get(item, "pbid", ref) is None or not ref.value:
-            return ""
+            return self.process_name(item)
         text = ctypes.create_string_buffer(512)
         ok = self.cf.CFStringGetCString(ref, text, len(text), 0x08000100)  # UTF-8
         self.cf.CFRelease(ref)
-        return text.value.decode(errors="replace") if ok else ""
+        return (text.value.decode(errors="replace") if ok else "") or self.process_name(item)
+
+    def process_name(self, item):
+        pid, text = ctypes.c_int(), ctypes.create_string_buffer(256)
+        if self.get(item, "ppid", pid) is None:
+            return ""
+        self.system.proc_name(pid.value, text, len(text))
+        return text.value.decode(errors="replace")
 
     def is_playing(self, item):
         value = ctypes.c_uint32()
         return self.get(item, "piro", value) is not None and bool(value.value)
 
     def playing(self):
-        return {clean(name) for item in self.processes() or []
-                if self.is_playing(item) and is_discord(name := self.bundle(item))}
+        names = (self.name(item) for item in self.processes() or [] if self.is_playing(item))
+        return {clean(name) for name in names if is_discord(name)}
 
 
 def sounds():

@@ -75,7 +75,8 @@ def sounds():
     def safe():
         try:
             return playing()
-        except OSError:  # No sound device right now.
+        except (OSError, comtypes.COMError):  # No sound device right now.
+            time.sleep(2)
             return set()
     yield from poll_sounds(safe)
 
