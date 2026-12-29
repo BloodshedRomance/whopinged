@@ -1,0 +1,68 @@
+"""Send a real notification and a real sound, and check that the recorder saves them.
+
+Run it on a desktop session. It uses a temporary history and leaves yours alone.
+"""
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import wave
+from pathlib import Path
+
+TITLE = "Ann (#general, Text Channels)"
+TOAST = """
+[Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime] > $null
+[Windows.Data.Xml.Dom.XmlDocument,Windows.Data.Xml.Dom,ContentType=WindowsRuntime] > $null
+$x = New-Object Windows.Data.Xml.Dom.XmlDocument
+$x.LoadXml('<toast><visual><binding template="ToastGeneric"><text>%s</text><text>hi</text></binding></visual></toast>')
+$id = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe'
+[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($id).Show((New-Object Windows.UI.Notifications.ToastNotification $x))
+""" % TITLE
+SENDERS = {
+    "linux": ["notify-send", "-a", "discord", TITLE, "hi"],
+    "darwin": ["osascript", "-e", f'display notification "hi" with title "{TITLE}"'],
+    "win32": ["powershell", "-NoProfile", "-Command", TOAST],
+}
+
+
+def play(path):
+    if sys.platform == "win32":
+        code = f"import winsound; winsound.PlaySound(r'{path}', winsound.SND_FILENAME)"
+        return [sys.executable, "-c", code]
+    if sys.platform == "darwin":
+        return ["afplay", str(path)]
+    return ["paplay", "--client-name=discord", str(path)]
+
+
+def main():
+    folder = tempfile.mkdtemp()
+    # These programs stand in for Discord.
+    os.environ.update(WHOPINGED_DATA=folder, WHOPINGED_CLIENTS="script,powershell,afplay,python")
+    from whopinged.store import SOUND, Store
+    tone = Path(folder) / "tone.wav"
+    with wave.open(str(tone), "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(44100)
+        out.writeframes(bytes(2 * 44100 * 2))
+    recorder = subprocess.Popen([sys.executable, "-m", "whopinged", "record"])
+    try:
+        time.sleep(6)
+        print("sound:", subprocess.run(play(tone)).returncode, flush=True)
+        time.sleep(6)
+        print("popup:", subprocess.run(SENDERS[sys.platform]).returncode, flush=True)
+        time.sleep(6)
+        assert recorder.poll() is None, "the recorder stopped"
+        store = Store()
+        titles = [p["title"] for p in store.pings()]
+        print("access:", store.get("access") or "ok", "saved:", titles)
+        print("POPUP", "PASS" if titles.count(TITLE) == 1 else "FAIL")
+        print("SOUND", "PASS" if titles.count(SOUND) == 1 else "FAIL")
+        return 0 if sorted(titles) == sorted([TITLE, SOUND]) else 1
+    finally:
+        recorder.kill()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

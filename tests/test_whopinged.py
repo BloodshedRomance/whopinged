@@ -2,13 +2,18 @@ import contextlib
 import csv
 import io
 import json
+import os
+import plistlib
+import sqlite3
 import stat
 import tempfile
 import unittest
 from pathlib import Path
 
 from whopinged import cli
-from whopinged.recorder import parse
+from whopinged.platforms import poll_sounds
+from whopinged.platforms.linux import parse
+from whopinged.platforms import macos
 from whopinged.store import SOUND, Store, parse_title
 
 
@@ -43,6 +48,37 @@ class Parsing(unittest.TestCase):
         self.assertEqual(parse(notify("discord", "A\x1b[31m\nB"))[1], "A[31m B")
 
 
+class Mac(unittest.TestCase):
+    def test_database(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder).resolve() / "db"
+            db = sqlite3.connect(path)
+            db.executescript("CREATE TABLE app (app_id INTEGER PRIMARY KEY, identifier);"
+                             "CREATE TABLE record (rec_id INTEGER PRIMARY KEY, app_id, data BLOB,"
+                             " delivered_date REAL); INSERT INTO app VALUES (1, 'com.hnc.Discord')")
+            data = plistlib.dumps({"req": {"titl": "Ann (#general)", "body": "hi"}},
+                                  fmt=plistlib.FMT_BINARY)
+            self.assertEqual(macos.read(path, None), (0, []))
+            db.execute("INSERT INTO record VALUES (5, 1, ?, 10.0)", (data,))
+            db.commit()
+            last, rows = macos.read(path, 0)
+            self.assertEqual((last, len(rows)), (5, 1))
+            self.assertEqual(macos.parse(*rows[0][:2]), ("com.hnc.Discord", "Ann (#general)", "hi"))
+            self.assertIsNone(macos.parse("com.apple.mail", data))
+            self.assertIsNone(macos.parse("com.hnc.Discord", b"junk"))
+            db.close()
+            with self.assertRaises(macos.NoAccess):
+                macos.read(path.with_name("missing"), None)
+
+
+class Sounds(unittest.TestCase):
+    def test_polling(self):
+        states = iter([set(), {"Discord"}, {"Discord"}, set()])
+        app, start, end = next(poll_sounds(lambda: next(states), interval=0.01))
+        self.assertEqual(app, "Discord")
+        self.assertGreater(end, start)
+
+
 class Storage(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
@@ -55,7 +91,8 @@ class Storage(unittest.TestCase):
     def test_private_by_default(self):
         self.store.add("discord", "Ann", "secret")
         self.assertEqual(self.store.pings()[0]["body"], "")
-        self.assertEqual(stat.S_IMODE(self.store.path.stat().st_mode), 0o600)
+        if os.name != "nt":
+            self.assertEqual(stat.S_IMODE(self.store.path.stat().st_mode), 0o600)
         self.store.set("save_text", "1")
         self.store.add("discord", "Ann", "kept")
         self.assertEqual(self.store.pings()[0]["body"], "kept")
@@ -80,6 +117,11 @@ class Storage(unittest.TestCase):
         ping = self.store.pings()[0]
         self.assertEqual((cli.where(ping), ping["sender"]), (SOUND, "Unknown"))
         self.assertEqual((self.store.sounds(0), self.store.sounds(300)), (1, 0))
+
+    def test_late_popup_replaces_sound(self):
+        self.store.add_sound("Discord", 100, 101)
+        self.store.add("discord", "Ann", when=103)
+        self.assertEqual([p["title"] for p in self.store.pings()], ["Ann"])
 
     def test_unseen(self):
         self.store.add("discord", "Ann")

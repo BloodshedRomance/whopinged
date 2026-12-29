@@ -2,6 +2,7 @@
 import os
 import re
 import sqlite3
+import sys
 import time
 from pathlib import Path
 
@@ -12,6 +13,12 @@ TITLE = re.compile(r"^(?P<sender>.*) \(#(?P<channel>[^,]+?)(?:, (?P<category>.*)
 
 
 def data_dir():
+    if os.environ.get("WHOPINGED_DATA"):
+        return Path(os.environ["WHOPINGED_DATA"])
+    if sys.platform == "win32":
+        return Path(os.environ["LOCALAPPDATA"]) / "WhoPinged"
+    if sys.platform == "darwin":
+        return Path.home() / "Library/Application Support/WhoPinged"
     base = os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share"
     return Path(base) / "whopinged"
 
@@ -55,11 +62,15 @@ class Store:
         """Save a ping. The message text is kept only if the user turned that on."""
         if self.get("save_text") != "1":
             body = ""
+        when = time.time() if when is None else when
         with self.db:
+            # A popup that arrives late explains a sound that was already saved.
+            self.db.execute("DELETE FROM pings WHERE sound = 1 AND time BETWEEN ? AND ?",
+                            (when - 5, when + 2))
             return self.db.execute(
                 "INSERT INTO pings (time, app, title, sender, channel, category, body)"
                 " VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (time.time() if when is None else when, app, title, *parse_title(title), body),
+                (when, app, title, *parse_title(title), body),
             ).lastrowid
 
     def add_sound(self, app, start, end):
