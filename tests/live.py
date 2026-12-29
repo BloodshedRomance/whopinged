@@ -1,6 +1,7 @@
 """Send a real notification and a real sound, and check that the recorder saves them.
 
-Run it on a desktop session. It uses a temporary history and leaves yours alone.
+Run it on a desktop session. It uses a temporary history, but a WhoPinged
+that is already running will also save the test ping.
 """
 import os
 import subprocess
@@ -10,7 +11,7 @@ import time
 import wave
 from pathlib import Path
 
-TITLE = "Ann (#general, Text Channels)"
+TITLE = "WhoPinged test (#not-a-real-channel, Test)"
 TOAST = """
 [Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime] > $null
 [Windows.Data.Xml.Dom.XmlDocument,Windows.Data.Xml.Dom,ContentType=WindowsRuntime] > $null
