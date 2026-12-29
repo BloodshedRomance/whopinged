@@ -12,15 +12,15 @@ WhoPinged keeps a searchable history of your Discord notifications on Windows, m
 
 ## What it does
 
-- Records every Discord popup with its time, sender, channel and category
-- Shows the server too, if you [connect it to Discord](docs/connect-discord.md)
+- Records every Discord ping with its time, sender and channel
+- Shows the server too, once you [connect it to Discord](docs/connect-discord.md)
 - Logs short sounds Discord played **without** a popup
 - Lists every new ping with its time, and ranks the noisiest channels
 - Can alert you once per conversation instead of once per message
 - Shows the number of new pings, and the latest ones, in the system tray or menu bar
 - Searches, prints, follows and exports your history from the terminal
 
-It doesn't use your account token or modify the Discord client. It reads the notifications Discord sends to your computer. Your history stays there, and message text isn't saved unless you turn that on.
+It doesn't use your account token or modify the Discord client. It reads the notifications Discord sends to your computer and, if you connect it, asks the Discord app which server each one came from. Your history stays on your computer, and message text isn't saved unless you turn that on.
 
 ## Install
 
@@ -40,7 +40,7 @@ It doesn't use your account token or modify the Discord client. It reads the not
 
 The Apple silicon version needs macOS 26 or newer. On an older version, use the Intel one.
 
-**Without the Discord connection,** press **Open settings**, turn on WhoPinged under **Full Disk Access**, then quit and reopen it. You won't see server names. Full Disk Access is a big permission. macOS has no smaller one that lets an app read notifications from other apps. WhoPinged uses it only to read the notification database, and you can check that in [`macos.py`](whopinged/platforms/macos.py). After an update you may need to turn it off and on again.
+**Without the Discord connection,** press **Open settings**, turn on WhoPinged under **Full Disk Access**, then quit and reopen it. You won't see server names. Full Disk Access is a big permission. macOS has no smaller one that lets an app read notifications from other apps. WhoPinged uses it only to read the notification database, and you can check that in [`macos.py`](whopinged/platforms/macos.py). After an update, you may need to remove WhoPinged from the list with **−** and add it again.
 
 ### Linux
 
@@ -56,7 +56,7 @@ Or download the `.pkg.tar.zst` file from [Releases](https://github.com/Bloodshed
 sudo pacman -U whopinged-*.pkg.tar.zst
 ```
 
-Then open WhoPinged and press **Start recording**, or run `whopinged setup`.
+Then open WhoPinged and press **Start recording**, or run `whopinged setup`. For server names, click **Connect to Discord…** and follow the [2-minute guide](docs/connect-discord.md).
 
 **Other distributions:** you need systemd and Python 3.10 or newer. Sound tracking also needs `pactl`, which works with PipeWire and PulseAudio. Install with [pipx](https://pipx.pypa.io), which keeps Python apps separate from your system:
 
@@ -69,7 +69,7 @@ whopinged setup
 
 ## Hearing pings but seeing no popup?
 
-Only the popup says where a ping came from. For a sound on its own, WhoPinged can tell you that Discord made it and when, but not which channel it was. To get the popups back, check:
+For a sound on its own, WhoPinged can only tell you that Discord made it and when. It lists those as **Sound only**. Try [connecting to Discord](docs/connect-discord.md) first, because WhoPinged then doesn't depend on reading popups. To get the popups back, check:
 
 1. **Discord > Settings > Appearance > Streamer Mode:** turn off **Disable notifications**. Streamer Mode can turn itself on when OBS is open. Popups can then appear on your stream if you capture that screen.
 2. **Discord > Settings > Notifications:** desktop notifications are on.
@@ -77,7 +77,7 @@ Only the popup says where a ping came from. For a sound on its own, WhoPinged ca
 
 ## Server names
 
-Popups name the channel but not the server. To see `My Server > #general`, click **Connect to Discord…** and follow the [2-minute guide](docs/connect-discord.md). You need a free Discord application of your own, because Discord doesn't let unapproved apps do this for everyone. You make it once, then use the same client ID on [all your computers](docs/connect-discord.md#add-another-computer).
+Popups name the channel but not the server. To see both, such as `My Server > #general`, click **Connect to Discord…** and follow the [2-minute guide](docs/connect-discord.md). You need a free Discord application of your own, because Discord doesn't let unapproved apps do this for everyone. You make it once, then use the same client ID on [all your computers](docs/connect-discord.md#add-another-computer).
 
 ## Too many pings?
 
@@ -109,7 +109,8 @@ In the Windows download, use `whopinged-cli.exe`. On a Mac, use `/Applications/W
 
 ## Limits
 
-- Without the Discord connection, there's no server name. The category often gives it away.
+- Without the Discord connection, there's no server name. WhoPinged shows the channel's category instead, which often gives it away.
+- The Discord connection adds server names to new pings only.
 - It can't recover pings from before you installed it.
 - On Windows and macOS it records while WhoPinged is open, including when it's hidden in the tray or menu bar. On Linux a background service records all the time.
 - Any short Discord sound can be logged as "Sound only", including someone joining your voice channel. On Windows and macOS, pings during a voice call can't be told apart from the call.
@@ -121,7 +122,7 @@ It records real Discord pings, with server names, on Linux and macOS. On Windows
 
 ## Your data
 
-The history is one SQLite file. To delete it, use **Clear history** in the window or remove the file.
+The history is one SQLite file. To delete it, use **Clear history** in the window or remove the file. If you connect to Discord, the access key is in `discord.json` in the same folder. **Disconnect Discord** deletes it.
 
 | System | Location |
 |---|---|
