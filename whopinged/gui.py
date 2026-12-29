@@ -224,7 +224,7 @@ class Window(QMainWindow):
             self.notice.setText(
                 "Discord may be hiding popups, and only a popup says where a ping came from. "
                 "Streamer Mode does this, and it can turn itself on when OBS is open. In Discord, "
-                "open Settings > Streamer Mode and turn off Disable Notifications.")
+                "open Settings > Appearance > Streamer Mode and turn off Disable notifications.")
             self.notice_button.setText("Don't show again")
         self.notice_box.setVisible(bool(self.problem))
 

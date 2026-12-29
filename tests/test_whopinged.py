@@ -14,7 +14,7 @@ from whopinged import cli
 from whopinged.platforms import poll_sounds
 from whopinged.platforms.linux import parse
 from whopinged.platforms import macos
-from whopinged.store import SOUND, Store, parse_title
+from whopinged.store import GROUP, SOUND, Store, parse_title
 
 
 def notify(app, title, body="hi", entry=None):
@@ -30,6 +30,12 @@ class Parsing(unittest.TestCase):
             "Ann (#general)": ("Ann", "#general", ""),
             "Ann (she) (#a-b, Games, etc)": ("Ann (she)", "#a-b", "Games, etc"),
             "Ann": ("Ann", "", ""),
+            "\u2068Ann\u2069 (\u2068#local\u2069, \u2068Text Channels\u2069)":
+                ("Ann", "#local", "Text Channels"),
+            "\u2068Ann (she)\u2069 (\u2068#a, b\u2069, \u2068Games (PC), etc\u2069)":
+                ("Ann (she)", "#a, b", "Games (PC), etc"),
+            "\u2068Ann\u2069 (\u2068#rules\u2069)": ("Ann", "#rules", ""),
+            "\u2068Ann\u2069 (\u2068Ben, Cat\u2069)": ("Ann", "Ben, Cat", GROUP),
             "Ann (Movie night)": ("Ann (Movie night)", "", ""),
         }.items():
             self.assertEqual(parse_title(title), expected)
@@ -98,6 +104,11 @@ class Storage(unittest.TestCase):
         self.assertEqual(self.store.pings()[0]["body"], "kept")
         self.store.forget_text()
         self.assertEqual(self.store.pings()[0]["body"], "")
+
+    def test_invisible_marks_are_not_stored(self):
+        self.store.add("discord", "\u2068Ann\u2069 (\u2068#x\u2069)")
+        ping = self.store.pings()[0]
+        self.assertEqual((ping["title"], ping["channel"]), ("Ann (#x)", "#x"))
 
     def test_search_range_and_counts(self):
         for i in range(3):

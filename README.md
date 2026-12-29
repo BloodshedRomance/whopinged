@@ -59,7 +59,7 @@ whopinged setup
 
 Only the popup says where a ping came from. For a sound on its own, WhoPinged can tell you that Discord made it and when, but not which channel it was. To get the popups back, check:
 
-1. **Discord > Settings > Streamer Mode:** turn off **Disable Notifications**. Streamer Mode can turn itself on when OBS is open. Popups can then appear on your stream if you capture that screen.
+1. **Discord > Settings > Appearance > Streamer Mode:** turn off **Disable notifications**. Streamer Mode can turn itself on when OBS is open. Popups can then appear on your stream if you capture that screen.
 2. **Discord > Settings > Notifications:** desktop notifications are on.
 3. **Your system's notification settings:** Discord is allowed to send notifications.
 
@@ -87,7 +87,7 @@ In the Windows download, use `whopinged-cli.exe`. On a Mac, use `/Applications/W
 - Discord normally doesn't show a popup for the channel you're looking at.
 - It works with the desktop app, not Discord in a web browser.
 
-This is an early version. It has been tested with simulated notifications, not much with real ones yet, so [reports](https://github.com/BloodshedRomance/whopinged/issues) are welcome.
+This is an early version. It records real Discord pings on Linux. On macOS it has been tested with simulated notifications, and on Windows notification reading hasn't been confirmed yet, so [reports](https://github.com/BloodshedRomance/whopinged/issues) are welcome.
 
 ## Your data
 

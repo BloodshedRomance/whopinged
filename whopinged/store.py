@@ -6,10 +6,14 @@ import sys
 import time
 from pathlib import Path
 
-DM = "Direct or group message"
+DM = "Direct message"
 SOUND = "Sound only, no popup"
-# Discord titles server messages "Name (#channel, Category)".
-TITLE = re.compile(r"^(?P<sender>.*) \(#(?P<channel>[^,]+?)(?:, (?P<category>.*))?\)$")
+GROUP = "Group message"
+# Discord titles server messages "Name (#channel, Category)" and group messages
+# "Name (Group)". It wraps each name in invisible direction marks, U+2068 and U+2069.
+MARKED = re.compile("^\u2068(.*)\u2069 \\(\u2068(.*?)\u2069(?:, \u2068(.*)\u2069)?\\)$")
+PLAIN = re.compile(r"^(.*) \(#([^,]+?)(?:, (.*))?\)$")
+DIRECTION = re.compile("[\u200e\u200f\u202a-\u202e\u2066-\u2069]")
 
 
 def data_dir():
@@ -23,12 +27,20 @@ def data_dir():
     return Path(base) / "whopinged"
 
 
+def plain(text):
+    """Remove invisible characters that change the text direction."""
+    return DIRECTION.sub("", text)
+
+
 def parse_title(title):
-    """Return (sender, channel, category). Channel is empty for direct messages."""
-    m = TITLE.match(title)
-    if not m:
-        return title, "", ""
-    return m["sender"], "#" + m["channel"], m["category"] or ""
+    """Return (sender, channel or group, category). The last two are empty for direct messages."""
+    marked = MARKED.match(title)
+    if marked:
+        sender, place, category = (plain(part or "") for part in marked.groups())
+        return sender, place, category or ("" if place.startswith("#") else GROUP)
+    title = plain(title)
+    m = PLAIN.match(title)
+    return (m[1], "#" + m[2], m[3] or "") if m else (title, "", "")
 
 
 class Store:
@@ -70,7 +82,7 @@ class Store:
             return self.db.execute(
                 "INSERT INTO pings (time, app, title, sender, channel, category, body)"
                 " VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (when, app, title, *parse_title(title), body),
+                (when, app, plain(title), *parse_title(title), plain(body)),
             ).lastrowid
 
     def add_sound(self, app, start, end):
