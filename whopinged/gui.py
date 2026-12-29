@@ -10,8 +10,8 @@ from PySide6.QtGui import QAction, QColor, QIcon, QPainter, QPixmap
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QCheckBox, QComboBox, QHBoxLayout, QHeaderView, QLabel,
-    QLineEdit, QMainWindow, QMenu, QMessageBox, QPushButton, QSystemTrayIcon, QTableWidget,
-    QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget)
+    QLineEdit, QMainWindow, QMenu, QMessageBox, QPushButton, QStackedWidget, QSystemTrayIcon,
+    QTabBar, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from . import recorder, setup
 from .cli import where
@@ -61,8 +61,12 @@ def table(headers, stretch):
     view.setSelectionBehavior(QAbstractItemView.SelectRows)
     view.setAlternatingRowColors(True)
     view.setShowGrid(False)
-    view.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
-    view.horizontalHeader().setSectionResizeMode(stretch, QHeaderView.Stretch)
+    header = view.horizontalHeader()
+    header.setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+    header.setHighlightSections(False)
+    header.setMinimumSectionSize(90)
+    header.setSectionResizeMode(QHeaderView.ResizeToContents)
+    header.setSectionResizeMode(stretch, QHeaderView.Stretch)
     return view
 
 
@@ -99,9 +103,15 @@ class Window(QMainWindow):
         self.history = table(["Time", "Channel", "From", "Message"], 2)
         self.top = table(["Pings", "Channel or conversation", "Category", "Last ping"], 1)
         self.top.cellDoubleClicked.connect(self.show_place)
-        self.tabs = QTabWidget()
-        self.tabs.addTab(self.history, "History")
-        self.tabs.addTab(self.top, "Noisiest")
+        # A QTabWidget draws a box that cuts through the tab buttons on a Mac.
+        self.tabs = QTabBar()
+        self.tabs.setDrawBase(False)
+        self.tabs.setExpanding(False)
+        self.pages = QStackedWidget()
+        for name, page in (("History", self.history), ("Noisiest", self.top)):
+            self.tabs.addTab(name)
+            self.pages.addWidget(page)
+        self.tabs.currentChanged.connect(self.pages.setCurrentIndex)
 
         self.save_text = QCheckBox("Save message text")
         self.save_text.setToolTip("Off by default. Text is stored only on this computer.")
@@ -126,7 +136,8 @@ class Window(QMainWindow):
         layout = QVBoxLayout(body)
         layout.addWidget(self.notice_box)
         layout.addLayout(filters)
-        layout.addWidget(self.tabs, 1)
+        layout.addWidget(self.tabs, 0, Qt.AlignHCenter if MAC else Qt.AlignLeft)
+        layout.addWidget(self.pages, 1)
         layout.addLayout(bottom)
         self.setCentralWidget(body)
 
@@ -269,7 +280,7 @@ class Window(QMainWindow):
     def show_place(self, row, _column):
         place = self.top.item(row, 1).text()
         self.search.setText(place)
-        self.tabs.setCurrentWidget(self.history)
+        self.tabs.setCurrentIndex(0)
 
     def toggle_text(self, on):
         self.store.set("save_text", "1" if on else "0")

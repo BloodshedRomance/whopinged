@@ -72,6 +72,11 @@ jobs:
           dist/WhoPinged.app/Contents/MacOS/WhoPinged --version
           python tests/smoke.py dist/WhoPinged.app/Contents/MacOS/WhoPinged
           ditto -c -k --keepParent dist/WhoPinged.app ${{ matrix.name }}.zip
+      - run: python tests/screenshots.py screenshots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-${{ matrix.os }}
+          path: screenshots
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.name }}
@@ -118,6 +123,7 @@ jobs:
       - uses: actions/download-artifact@v5
         with:
           path: downloads
+          pattern: "[Ww]ho[Pp]inged-*"
           merge-multiple: true
       - run: pip wheel --no-deps --wheel-dir downloads .
       - run: cd downloads && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
