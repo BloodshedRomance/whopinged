@@ -63,9 +63,20 @@ def main():
         played = player.wait() == 0
         time.sleep(6)
         print("popup:", subprocess.run(SENDERS[sys.platform]).returncode, flush=True)
-        time.sleep(6)
-        assert recorder.poll() is None, "the recorder stopped"
+        sent = time.time()
         store = Store()
+        while time.time() < sent + 45 and not store.get("access"):
+            if any(p["title"] == TITLE for p in store.pings()):
+                print(f"popup saved after {time.time() - sent:.1f} s", flush=True)
+                break
+            time.sleep(0.5)
+        else:
+            if sys.platform == "darwin" and not store.get("access"):
+                from whopinged.platforms import macos
+                rows = macos.read(macos.database(), 0)[1]
+                print("database:", [(app, len(data)) for app, data, _ in rows][-10:], flush=True)
+        time.sleep(3)  # Time for a wrong second copy to show up.
+        assert recorder.poll() is None, "the recorder stopped"
         titles = [p["title"] for p in store.pings()]
         print("access:", store.get("access") or "ok", "saved:", titles)
         assert all(p["channel"] == "#not-a-real-channel" for p in store.pings() if p["title"] == TITLE)

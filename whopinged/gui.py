@@ -301,13 +301,13 @@ class Window(QMainWindow):
             self.notice.setText("Discord no longer accepts the connection, so server names are "
                                 "missing. Disconnect, then connect again.")
             self.notice_button.setText("Disconnect")
-        elif self.store.get("access"):
+        elif self.store.get("access") and self.store.get("discord") != "connected":
             self.problem = "access"
             self.notice.setText(
-                "WhoPinged can't read notifications yet. Turn it on under Full Disk Access, then "
-                "quit and reopen WhoPinged. macOS has no narrower permission for this." if MAC else
-                "WhoPinged can't read notifications yet. In Windows settings, turn on "
-                "notification access, including access for apps.")
+                "WhoPinged can't see where pings come from yet. Connect to Discord, or turn on "
+                "WhoPinged under Full Disk Access, then quit and reopen it." if MAC else
+                "WhoPinged can't see where pings come from yet. Connect to Discord, or turn on "
+                "notification access in Windows settings, including access for apps.")
             self.notice_button.setText("Open settings")
         elif self.store.get("hide_tip") != "1" and self.popups_missing():
             self.problem = "popups"

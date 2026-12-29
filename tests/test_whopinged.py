@@ -142,6 +142,24 @@ class DiscordConnection(unittest.TestCase):
                 next(events)
 
 
+class MacReader(unittest.TestCase):
+    def test_nothing_is_skipped_after_a_failed_read(self):
+        from whopinged.platforms import NoAccess, macos
+        data = plistlib.dumps({"req": {"titl": "Ann (#a)", "body": "hi"}})
+        reads = [(7, []), NoAccess("locked"), (8, [("com.hnc.Discord", data, 1.0)])]
+        with mock.patch.object(macos, "read", side_effect=reads) as read, \
+                mock.patch.object(macos, "database"), mock.patch.object(macos, "last", None), \
+                mock.patch.object(macos.time, "sleep"):
+            first = macos.popups()
+            self.assertIsNone(next(first))
+            with self.assertRaises(NoAccess):
+                next(first)
+            second = macos.popups()
+            self.assertIsNone(next(second))
+            self.assertEqual(next(second)[1], "Ann (#a)")
+            self.assertEqual(read.call_args.args[1], 7)
+
+
 class Storage(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()

@@ -1,9 +1,9 @@
 # Maintainer: BloodshedRomance
 pkgname=whopinged
-_tag=0.2.0-beta.1
-pkgver=${_tag//-beta./beta}
+_tag=0.2.1
+pkgver=$_tag
 pkgrel=1
-pkgdesc="See which channel that Discord ping came from: a searchable Discord notification history"
+pkgdesc="See which server and channel that Discord ping came from: a searchable Discord notification history"
 arch=(any)
 url="https://github.com/BloodshedRomance/whopinged"
 license=(GPL-3.0-or-later)
