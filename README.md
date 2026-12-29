@@ -1,4 +1,4 @@
-# WhoPinged
+# WhoPinged: better Discord notifications
 
 **Are you absolutely fed the f\*\*k up with Discord notifications not telling you where the actual f\*\*k they came from?**
 
@@ -10,11 +10,11 @@ I shouldn't have had to build this. Nobody should have to install a whole separa
 
 WhoPinged tells you the **server**, the **channel** and **who the f\*\*k it was**. Double-click it, and Discord goes straight to that exact message. Not the server. Not "somewhere in here, good luck". **The message.**
 
-It keeps a searchable history of your Discord notifications on Windows, macOS and Linux, so you can see who pinged you, in which server and channel, and which channels ping you the most.
+It's a free, open source Discord notification tracker for Windows, macOS and Linux. It keeps a searchable history of your Discord notifications, so you can see who pinged you, in which server and channel, and which channels ping you the most.
 
 > WhoPinged is an independent project. It is not affiliated with, endorsed by or sponsored by Discord. Discord is a trademark of Discord Inc.
 
-![Ping history with new pings in bold](docs/history.png)
+![Discord notification history in WhoPinged, showing the server, channel and sender of each ping](docs/history.png)
 
 ## What it does
 
@@ -89,7 +89,7 @@ As a backup, WhoPinged also reads your system's own notifications where it's all
 
 WhoPinged talks to the Discord app on your own computer. It only goes online to get, renew and cancel its access key with Discord.
 
-## Hearing pings but seeing no popup?
+## Discord notification sound but no notification?
 
 For a sound on its own, WhoPinged can only tell you that Discord made it and when. It lists those as **Sound only**. Try [connecting to Discord](docs/connect-discord.md) first, because WhoPinged then doesn't depend on reading popups. To get the popups back, check:
 
@@ -103,7 +103,7 @@ Popups name the channel but not the server. To see both, such as `My Server > #g
 
 Once connected, double-click a ping, or select it and click **Open message**, and Discord jumps to that message. Clicking an alert or a ping in the tray menu does the same. To read messages without opening Discord, tick **Save message text**.
 
-## Too many pings?
+## Too many Discord notifications?
 
 Discord makes a sound for every message. WhoPinged can tell you once when a channel or person starts messaging, then count quietly until 10 minutes pass without a ping:
 
@@ -112,7 +112,24 @@ Discord makes a sound for every message. WhoPinged can tell you once when a chan
 
 The **New** tab lists every ping since you last looked. Click a column heading to sort by it. The **Noisiest** tab shows who to mute first:
 
-![Channels ranked by number of pings](docs/noisiest.png)
+![The noisiest Discord channels, ranked by number of notifications](docs/noisiest.png)
+
+## Common questions
+
+**How do I see where a Discord notification came from?**
+Install WhoPinged and [connect it to Discord](docs/connect-discord.md). Every new ping is listed with its server, channel and sender.
+
+**Who pinged me on Discord, and where's the message?**
+Double-click the ping in WhoPinged. Discord opens at that message.
+
+**Can I see my Discord notification history?**
+Yes, from when you install WhoPinged. It can't recover older notifications.
+
+**Which Discord server keeps pinging me?**
+Open the **Noisiest** tab. It ranks channels by how often they ping you, so you know what to mute.
+
+**Is this a Discord bot or a client mod?**
+Neither. It's a separate desktop app. Nothing joins your servers, and your Discord client isn't modified.
 
 ## Terminal commands
 
