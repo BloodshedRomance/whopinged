@@ -23,4 +23,4 @@ folder = COLLECT(*programs, analysis.binaries, analysis.datas, name="WhoPinged")
 if mac:
     BUNDLE(folder, name="WhoPinged.app", icon="../whopinged/icon.png",
            bundle_identifier="io.github.bloodshedromance.whopinged",
-           info_plist={"CFBundleShortVersionString": "0.2.0", "NSHighResolutionCapable": True})
+           info_plist={"CFBundleShortVersionString": "0.2.1", "NSHighResolutionCapable": True})

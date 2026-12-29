@@ -26,17 +26,19 @@ It doesn't use your account token or modify the Discord client. It reads the not
 
 1. Download `WhoPinged-Windows.zip` from [Releases](https://github.com/BloodshedRomance/whopinged/releases) and extract it somewhere permanent.
 2. Run `WhoPinged.exe`. The app isn't signed, so Windows may warn you. Choose **More info > Run anyway**.
-3. If WhoPinged says it can't read notifications, press **Open settings** and allow notification access.
+3. If WhoPinged says it can't see where pings come from, connect it to Discord with the [2-minute guide](docs/connect-discord.md), or press **Open settings** and allow notification access.
 4. Tick **Start when I log in**.
 
 ### macOS
 
 1. Download the Apple silicon or Intel zip from [Releases](https://github.com/BloodshedRomance/whopinged/releases), open it, and move WhoPinged to your Applications folder.
 2. Open it. The app isn't signed by a registered developer, so macOS will block it the first time. Go to **System Settings > Privacy & Security**, find WhoPinged and choose **Open Anyway**.
-3. In WhoPinged, press **Open settings**, turn on WhoPinged under **Full Disk Access**, then quit and reopen it.
+3. Click **Connect to Discord…** and follow the [2-minute guide](docs/connect-discord.md).
 4. Tick **Start when I log in**.
 
-Full Disk Access is a big permission. macOS has no smaller one that lets an app read notifications from other apps. WhoPinged uses it only to read the notification database, and you can check that in [`macos.py`](whopinged/platforms/macos.py). After an update you may need to turn it off and on again.
+The Apple silicon version needs macOS 26 or newer. On an older version, use the Intel one.
+
+**Without the Discord connection,** press **Open settings**, turn on WhoPinged under **Full Disk Access**, then quit and reopen it. You won't see server names. Full Disk Access is a big permission. macOS has no smaller one that lets an app read notifications from other apps. WhoPinged uses it only to read the notification database, and you can check that in [`macos.py`](whopinged/platforms/macos.py). After an update you may need to turn it off and on again.
 
 ### Linux
 
@@ -111,7 +113,7 @@ In the Windows download, use `whopinged-cli.exe`. On a Mac, use `/Applications/W
 - Discord normally doesn't show a popup for the channel you're looking at.
 - It works with the desktop app, not Discord in a web browser.
 
-This is an early version. It records real Discord pings on Linux and macOS. On Windows, notification reading hasn't been confirmed yet, so [reports](https://github.com/BloodshedRomance/whopinged/issues) are welcome.
+It records real Discord pings, with server names, on Linux and macOS. On Windows, that hasn't been confirmed yet, so [reports](https://github.com/BloodshedRomance/whopinged/issues) are welcome.
 
 ## Your data
 
