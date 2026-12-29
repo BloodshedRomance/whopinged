@@ -117,7 +117,7 @@ class Window(QMainWindow):
         filters = QHBoxLayout()
         filters.addWidget(self.search, 1)
         filters.addWidget(self.range)
-        self.link = QPushButton()
+        self.link = QPushButton("Connect to Discord…")
         self.link.clicked.connect(self.link_clicked)
         filters.addWidget(self.link)
         self.linking = QProcess(self)
