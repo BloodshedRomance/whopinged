@@ -55,7 +55,19 @@ def badge(count):
     return QIcon(pixmap)
 
 
+class Cell(QTableWidgetItem):
+    """A table cell that sorts by its value, not by the text shown for it."""
+
+    def __init__(self, text, value=None):
+        super().__init__(text)
+        self.value = text.casefold() if value is None else value
+
+    def __lt__(self, other):
+        return self.value < other.value
+
+
 def table(headers, stretch):
+    """A table that starts sorted by its first column, highest or newest first."""
     view = QTableWidget(0, len(headers))
     view.setHorizontalHeaderLabels(headers)
     view.verticalHeader().hide()
@@ -69,6 +81,8 @@ def table(headers, stretch):
     header.setMinimumSectionSize(90)
     header.setSectionResizeMode(QHeaderView.ResizeToContents)
     header.setSectionResizeMode(stretch, QHeaderView.Stretch)
+    view.sortByColumn(0, Qt.DescendingOrder)
+    view.setSortingEnabled(True)
     return view
 
 
@@ -109,12 +123,11 @@ class Window(QMainWindow):
         self.linking = QProcess(self)
         self.linking.finished.connect(self.link_finished)
 
-        self.history = table(["Time", "Server", "Channel", "From", "Message"], 3)
-        places = ["Server", "Channel or conversation", "Last ping"]
-        self.new = table(["New", *places], 2)
-        self.top = table(["Pings", *places], 2)
-        for view in (self.new, self.top):
-            view.cellDoubleClicked.connect(self.show_place)
+        columns = ["Time", "Server", "Channel", "From", "Message"]
+        self.new = table(columns, 3)
+        self.history = table(columns, 3)
+        self.top = table(["Pings", "Server", "Channel or conversation", "Last ping"], 2)
+        self.top.cellDoubleClicked.connect(self.show_place)
         # A QTabWidget draws a box that cuts through the tab buttons on a Mac.
         self.tabs = QTabBar()
         self.tabs.setDrawBase(False)
@@ -231,35 +244,45 @@ class Window(QMainWindow):
         since = time.time() - seconds if seconds else 0
         words = self.search.text()
         pings = self.store.pings(words, since)
-        self.history.setColumnHidden(4, not any(p["body"] for p in pings))
-        self.history.setColumnHidden(1, not any(p["server"] for p in pings))
-        self.history.setRowCount(len(pings))
-        for r, ping in enumerate(pings):
-            cells = (when(ping["time"]), ping["server"], place(ping), ping["sender"], ping["body"])
-            for c, text in enumerate(cells):
-                item = QTableWidgetItem(text)
-                if ping["id"] > self.new_after:
-                    font = item.font()
-                    font.setBold(True)
-                    item.setFont(font)
-                self.history.setItem(r, c, item)
-        self.fill_places(self.new, self.store.noisiest(words, after=self.new_after))
+        self.fill_pings(self.new, self.store.pings(words, after=self.new_after))
+        self.fill_pings(self.history, pings)
         places = self.store.noisiest(words, since)
-        self.fill_places(self.top, places)
+        self.fill_places(places)
         total = sum(p["count"] for p in places)
         shown = f" (newest {len(pings)} listed)" if total > len(pings) else ""
         self.status.setText(f"{total} ping{'' if total == 1 else 's'}{shown}")
 
-    def fill_places(self, view, places):
+    def fill_pings(self, view, pings):
+        view.setSortingEnabled(False)  # Otherwise rows move while they are filled in.
+        view.setColumnHidden(4, not any(p["body"] for p in pings))
+        view.setColumnHidden(1, not any(p["server"] for p in pings))
+        view.setRowCount(len(pings))
+        for r, ping in enumerate(pings):
+            cells = (when(ping["time"]), ping["server"], place(ping), ping["sender"], ping["body"])
+            for c, text in enumerate(cells):
+                item = Cell(text, (ping["time"], ping["id"]) if c == 0 else None)
+                if view is self.history and ping["id"] > self.new_after:
+                    font = item.font()
+                    font.setBold(True)
+                    item.setFont(font)
+                view.setItem(r, c, item)
+        view.setSortingEnabled(True)
+
+    def fill_places(self, places):
+        view = self.top
+        view.setSortingEnabled(False)
         view.setRowCount(len(places))
         for r, row in enumerate(places):
             direct = not row["channel"] and not row["sound"]
             name = f"{row['place']} ({DM.lower()})" if direct else place(row)
-            for c, text in enumerate((str(row["count"]), row["server"], name, when(row["last"]))):
-                view.setItem(r, c, QTableWidgetItem(text))
+            cells = ((str(row["count"]), row["count"]), (row["server"],), (name,),
+                     (when(row["last"]), row["last"]))
+            for c, cell in enumerate(cells):
+                view.setItem(r, c, Cell(*cell))
             words = "" if row["sound"] else f"{row['server']} {row['place']}".strip()
             view.item(r, 0).setData(Qt.UserRole, words)
         view.setColumnHidden(1, not any(row["server"] for row in places))
+        view.setSortingEnabled(True)
 
     def check(self):
         """Explain why pings can be missing."""
@@ -375,7 +398,7 @@ class Window(QMainWindow):
         self.check()
 
     def show_place(self, row, _column):
-        self.search.setText(self.sender().item(row, 0).data(Qt.UserRole))
+        self.search.setText(self.top.item(row, 0).data(Qt.UserRole))
         self.tabs.setCurrentIndex(1)
 
     def toggle_text(self, on):
