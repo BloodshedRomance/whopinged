@@ -54,3 +54,7 @@ New pings now show the server. Older ones stay as they were.
 - **`invalid_client`:** turn on **Public Client** and save.
 
 `whopinged doctor` checks each part, and its output is safe to put in a bug report.
+
+---
+
+WhoPinged is an independent project. It is not affiliated with, endorsed by or sponsored by Discord. Discord is a trademark of Discord Inc.

@@ -5,7 +5,7 @@ import json
 import sys
 import time
 
-from . import __version__
+from . import DISCLAIMER, __version__
 from .store import DM, SOUND, Store
 
 
@@ -92,7 +92,8 @@ def link(args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        prog="whopinged", description="See where Discord notifications came from.")
+        prog="whopinged", description="See where Discord notifications came from.",
+        epilog=DISCLAIMER)
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="command")
     gui = sub.add_parser("gui", help="open the window (default)")

@@ -23,3 +23,7 @@ See which server and channel that Discord ping came from.
 - **Windows:** the app starts and runs, but reading notifications hasn't been confirmed yet
 
 If you hear pings but see no popups, open Discord > Settings > Appearance > Streamer Mode and turn off **Disable notifications**.
+
+---
+
+WhoPinged is an independent project. It is not affiliated with, endorsed by or sponsored by Discord. Discord is a trademark of Discord Inc.

@@ -4,6 +4,8 @@ Discord made a noise. Which channel was it?
 
 WhoPinged keeps a searchable history of your Discord notifications on Windows, macOS and Linux, so you can see who pinged you, in which channel, and which channels ping you the most.
 
+> WhoPinged is an independent project. It is not affiliated with, endorsed by or sponsored by Discord. Discord is a trademark of Discord Inc.
+
 ![Ping history with new pings in bold](docs/history.png)
 
 ## What it does
@@ -135,4 +137,4 @@ Bug reports and pull requests are welcome.
 
 ## License
 
-[GPL-3.0-or-later](LICENSE). WhoPinged is not affiliated with or endorsed by Discord.
+[GPL-3.0-or-later](LICENSE)
