@@ -2,9 +2,15 @@
 
 **Are you absolutely fed the f\*\*k up with Discord notifications not telling you where the actual f\*\*k they came from?**
 
-Well, I f\*\*\*ing was. So here's an app to tell you who the f\*\*k is causing your notifications to annoy the f\*\*\*ing s\*\*t out of you.
+Well, I f\*\*\*ing was. *Ding.* Who was that? No idea. *Ding ding ding.* Which server? Go f\*\*k yourself, that's which server. So I got to click through every single one of them, one by one, looking for whichever channel wouldn't shut the f\*\*k up. I had almost everything muted. **It still wouldn't stop.**
 
-WhoPinged keeps a searchable history of your Discord notifications on Windows, macOS and Linux, so you can see who pinged you, in which server and channel, and which channels ping you the most.
+I shouldn't have had to build this. Nobody should have to install a whole separate app to find out who messaged them. But here we f\*\*\*ing are.
+
+## Double-click the ping. Go to the damn message. That's it. That's all I wanted.
+
+WhoPinged tells you the **server**, the **channel** and **who the f\*\*k it was**. Double-click it, and Discord goes straight to that exact message. Not the server. Not "somewhere in here, good luck". **The message.**
+
+It keeps a searchable history of your Discord notifications on Windows, macOS and Linux, so you can see who pinged you, in which server and channel, and which channels ping you the most.
 
 > WhoPinged is an independent project. It is not affiliated with, endorsed by or sponsored by Discord. Discord is a trademark of Discord Inc.
 
@@ -12,13 +18,16 @@ WhoPinged keeps a searchable history of your Discord notifications on Windows, m
 
 ## What it does
 
+- **Opens the exact message** in Discord when you double-click a ping, click an alert or pick a ping from the tray menu
+- **Names the server and channel** for every ping
 - Records every Discord ping with its time, sender and channel
-- Shows the server too, and **opens the message itself** when you double-click a ping, once you [connect it to Discord](docs/connect-discord.md)
 - Logs short sounds Discord played **without** a popup
 - Lists every new ping with its time, and ranks the noisiest channels
 - Can alert you once per conversation instead of once per message
 - Shows the number of new pings, and the latest ones, in the system tray or menu bar
 - Searches, prints, follows and exports your history from the terminal
+
+The first two need a one-time, 2-minute [connection to Discord](docs/connect-discord.md).
 
 It doesn't use your account token or modify the Discord client. It reads the notifications Discord sends to your computer and, if you connect it, asks the Discord app which server each one came from. Your history stays on your computer, and message text isn't saved unless you turn that on.
 
@@ -66,6 +75,19 @@ whopinged setup
 ```
 
 `whopinged setup` starts the recorder, adds WhoPinged to your application menu, and opens it in the tray when you log in.
+
+## How it works
+
+Here's the part that really pisses me off: **Discord knew the whole f\*\*\*ing time.** It knows the exact server, channel and message behind every single ping. It just doesn't bother putting the server in the popup. So WhoPinged asks it:
+
+1. The Discord app on your computer lets other programs connect to it, if you allow them. You do that once, by clicking **Authorize**.
+2. For each ping, Discord tells WhoPinged who sent it, and the ID numbers of its channel and message.
+3. WhoPinged asks the Discord app which server that channel is in, and what the server is called.
+4. It saves a link to the message. When you double-click the ping, your computer opens that link in Discord.
+
+As a backup, WhoPinged also reads your system's own notifications where it's allowed to, and notices when Discord plays a sound. A sound with no details is listed as **Sound only**.
+
+WhoPinged talks to the Discord app on your own computer. It only goes online to get, renew and cancel its access key with Discord.
 
 ## Hearing pings but seeing no popup?
 
@@ -117,7 +139,7 @@ In the Windows download, use `whopinged-cli.exe`. On a Mac, use `/Applications/W
 - On Windows and macOS it records while WhoPinged is open, including when it's hidden in the tray or menu bar. On Linux a background service records all the time.
 - Any short Discord sound can be logged as "Sound only", including someone joining your voice channel. On Windows and macOS, pings during a voice call can't be told apart from the call.
 - Sound tracking on a Mac needs macOS 14.4 or newer.
-- Discord normally doesn't show a popup for the channel you're looking at.
+- Discord normally doesn't send a notification for the channel you're looking at, so WhoPinged won't list it.
 - It works with the desktop app, not Discord in a web browser.
 
 It records real Discord pings, with server names, on Linux and macOS. On Windows, that hasn't been confirmed yet, so [reports](https://github.com/BloodshedRomance/whopinged/issues) are welcome.
