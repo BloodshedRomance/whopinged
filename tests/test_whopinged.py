@@ -138,7 +138,7 @@ class DiscordConnection(unittest.TestCase):
             events = discord.notifications()
             self.assertIsNone(next(events))
             self.assertEqual(next(events), 
-                             ("Ann (#a)", "hi", "Club", "discord://-/channels/9/5/7"))
+                             ("Ann (#a)", "hi", "Club", "discord://discord.com/channels/9/5/7"))
             with self.assertRaises(discord.DiscordError):
                 next(events)
 
@@ -235,8 +235,14 @@ class Storage(unittest.TestCase):
     def test_links(self):
         data = {"channel_id": "5", "message": {"id": "7"}}
         link = discord.message_link(data, None)
-        self.assertEqual(link, "discord://-/channels/@me/5/7")
+        self.assertEqual(link, "discord://discord.com/channels/@me/5/7")
         self.assertEqual(discord.message_link({"channel_id": "5"}, "9"), "")
+        try:
+            from PySide6.QtCore import QUrl
+        except ImportError:
+            pass  # Only the window needs Qt.
+        else:
+            self.assertEqual(QUrl(link, QUrl.StrictMode).toString(), link)
         self.assertEqual(discord.message_link({**data, "channel_id": "5/../x"}, "9"), "")
         self.store.add("discord", "Ann", when=100, source="discord", link=link)
         self.store.add("discord", "Ann", when=100.5)

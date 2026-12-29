@@ -12,7 +12,6 @@ import secrets
 import socket
 import ssl
 import struct
-import subprocess
 import sys
 import time
 import urllib.error
@@ -199,22 +198,14 @@ def disconnect():
 
 
 def message_link(data, guild):
-    """The address that opens a notification's message in the Discord app."""
+    """The address that opens a notification's message in the Discord app.
+
+    Discord's own links use "-" as the host, but Qt and KDE reject that.
+    """
     ids = str(data.get("channel_id")), str((data.get("message") or {}).get("id"))
     if not all(i.isascii() and i.isdigit() for i in ids) or guild and not str(guild).isdigit():
         return ""
-    return f"discord://-/channels/{guild or '@me'}/{'/'.join(ids)}"
-
-
-def open_message(link):
-    """Show a message in the Discord app. Qt can't do this, because it rejects the host "-"."""
-    if not link.startswith("discord://-/channels/"):
-        raise ValueError(link)
-    if sys.platform == "win32":
-        os.startfile(link)
-    else:
-        subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", link],
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return f"discord://discord.com/channels/{guild or '@me'}/{'/'.join(ids)}"
 
 
 def notifications():

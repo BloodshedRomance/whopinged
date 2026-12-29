@@ -5,8 +5,8 @@ import sys
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QProcess, QRectF, Qt, QTimer
-from PySide6.QtGui import QAction, QColor, QIcon, QPainter, QPixmap
+from PySide6.QtCore import QProcess, QRectF, Qt, QTimer, QUrl
+from PySide6.QtGui import QAction, QColor, QDesktopServices, QIcon, QPainter, QPixmap
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QCheckBox, QComboBox, QGridLayout, QHBoxLayout, QHeaderView,
@@ -442,9 +442,7 @@ class Window(QMainWindow):
                 "pings that arrive while it's connected to Discord.")
 
     def open_message(self, link):
-        try:
-            discord.open_message(link)
-        except OSError:
+        if not QDesktopServices.openUrl(QUrl(link, QUrl.StrictMode)):
             QMessageBox.warning(self, "WhoPinged", "Could not open the Discord app.")
 
     def alert_clicked(self):
