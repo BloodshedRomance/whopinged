@@ -4,7 +4,11 @@
 
 Well, I f\*\*\*ing was. So here's an app to tell you who the f\*\*k is causing your notifications to annoy the f\*\*\*ing s\*\*t out of you.
 
-WhoPinged keeps a searchable history of your Discord notifications on Windows, macOS and Linux, so you can see who pinged you, in which server and channel, and which channels ping you the most.
+## Double-click a ping. Land on the message.
+
+WhoPinged shows the **server**, the **channel** and **who it was**. Double-click the ping, and Discord jumps straight to that exact message. No more digging through server after server to find it.
+
+It keeps a searchable history of your Discord notifications on Windows, macOS and Linux, so you can see who pinged you, in which server and channel, and which channels ping you the most.
 
 > WhoPinged is an independent project. It is not affiliated with, endorsed by or sponsored by Discord. Discord is a trademark of Discord Inc.
 
@@ -12,13 +16,16 @@ WhoPinged keeps a searchable history of your Discord notifications on Windows, m
 
 ## What it does
 
+- **Opens the exact message** in Discord when you double-click a ping, click an alert or pick a ping from the tray menu
+- **Names the server and channel** for every ping
 - Records every Discord ping with its time, sender and channel
-- Shows the server too, and **opens the message itself** when you double-click a ping, once you [connect it to Discord](docs/connect-discord.md)
 - Logs short sounds Discord played **without** a popup
 - Lists every new ping with its time, and ranks the noisiest channels
 - Can alert you once per conversation instead of once per message
 - Shows the number of new pings, and the latest ones, in the system tray or menu bar
 - Searches, prints, follows and exports your history from the terminal
+
+The first two need a one-time, 2-minute [connection to Discord](docs/connect-discord.md).
 
 It doesn't use your account token or modify the Discord client. It reads the notifications Discord sends to your computer and, if you connect it, asks the Discord app which server each one came from. Your history stays on your computer, and message text isn't saved unless you turn that on.
 
@@ -66,6 +73,19 @@ whopinged setup
 ```
 
 `whopinged setup` starts the recorder, adds WhoPinged to your application menu, and opens it in the tray when you log in.
+
+## How it works
+
+Discord knows the server, channel and message behind every ping. It just doesn't put the server in the popup.
+
+1. The Discord app on your computer lets other programs connect to it, if you allow them. You do that once, by clicking **Authorize**.
+2. For each ping, Discord tells WhoPinged who sent it, and the ID numbers of its channel and message.
+3. WhoPinged asks the Discord app which server that channel is in, and what the server is called.
+4. It saves a link to the message. When you double-click the ping, your computer opens that link in Discord.
+
+As a backup, WhoPinged also reads your system's own notifications where it's allowed to, and notices when Discord plays a sound. A sound with no details is listed as **Sound only**.
+
+WhoPinged talks to the Discord app on your own computer. It only goes online to get, renew and cancel its access key with Discord.
 
 ## Hearing pings but seeing no popup?
 
@@ -117,7 +137,7 @@ In the Windows download, use `whopinged-cli.exe`. On a Mac, use `/Applications/W
 - On Windows and macOS it records while WhoPinged is open, including when it's hidden in the tray or menu bar. On Linux a background service records all the time.
 - Any short Discord sound can be logged as "Sound only", including someone joining your voice channel. On Windows and macOS, pings during a voice call can't be told apart from the call.
 - Sound tracking on a Mac needs macOS 14.4 or newer.
-- Discord normally doesn't show a popup for the channel you're looking at.
+- Discord normally doesn't send a notification for the channel you're looking at, so WhoPinged won't list it.
 - It works with the desktop app, not Discord in a web browser.
 
 It records real Discord pings, with server names, on Linux and macOS. On Windows, that hasn't been confirmed yet, so [reports](https://github.com/BloodshedRomance/whopinged/issues) are welcome.
