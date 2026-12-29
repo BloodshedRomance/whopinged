@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QTabBar, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from . import recorder, setup
+from .alerts import Alerts
 from .cli import where
 from .platforms import backend
 from .store import DM, Store
@@ -76,6 +77,8 @@ class Window(QMainWindow):
         self.store = store
         self.last = -1
         self.new_after = int(store.get("seen", "0"))
+        self.alerts = Alerts()
+        self.alerted = store.last_id()
         self.setWindowTitle("WhoPinged")
         self.resize(860, 560)
 
@@ -101,14 +104,18 @@ class Window(QMainWindow):
         filters.addWidget(self.range)
 
         self.history = table(["Time", "Channel", "From", "Message"], 2)
-        self.top = table(["Pings", "Channel or conversation", "Category", "Last ping"], 1)
-        self.top.cellDoubleClicked.connect(self.show_place)
+        places = ["Channel or conversation", "Category", "Last ping"]
+        self.new = table(["New", *places], 1)
+        self.top = table(["Pings", *places], 1)
+        for view in (self.new, self.top):
+            view.cellDoubleClicked.connect(self.show_place)
         # A QTabWidget draws a box that cuts through the tab buttons on a Mac.
         self.tabs = QTabBar()
         self.tabs.setDrawBase(False)
         self.tabs.setExpanding(False)
         self.pages = QStackedWidget()
-        for name, page in (("History", self.history), ("Noisiest", self.top)):
+        for name, page in (("New", self.new), ("History", self.history),
+                           ("Noisiest", self.top)):
             self.tabs.addTab(name)
             self.pages.addWidget(page)
         self.tabs.currentChanged.connect(self.pages.setCurrentIndex)
@@ -117,6 +124,12 @@ class Window(QMainWindow):
         self.save_text.setToolTip("Off by default. Text is stored only on this computer.")
         self.save_text.setChecked(store.get("save_text") == "1")
         self.save_text.toggled.connect(self.toggle_text)
+        self.alert = QCheckBox("One alert per conversation")
+        self.alert.setToolTip(
+            "Shows one alert when a channel or person starts messaging, then counts quietly until "
+            "10 minutes pass without a ping. Turn off Discord's message sound to go with it.")
+        self.alert.setChecked(store.get("alerts") == "1")
+        self.alert.toggled.connect(lambda on: self.store.set("alerts", "1" if on else "0"))
         self.login = QCheckBox("Start when I log in")
         self.login.setVisible(not LINUX)  # On Linux, "whopinged setup" does this.
         if not LINUX:
@@ -127,6 +140,7 @@ class Window(QMainWindow):
         clear.clicked.connect(self.clear)
         bottom = QHBoxLayout()
         bottom.addWidget(self.save_text)
+        bottom.addWidget(self.alert)
         bottom.addWidget(self.login)
         bottom.addStretch()
         bottom.addWidget(self.status)
@@ -149,6 +163,7 @@ class Window(QMainWindow):
             self.fill_menu()
             self.tray.setContextMenu(self.menu)
             self.tray.activated.connect(self.tray_clicked)
+            self.tray.messageClicked.connect(self.present)
             self.tray.show()
 
         # Linux has a recorder service. Elsewhere this app runs the recorder.
@@ -176,9 +191,24 @@ class Window(QMainWindow):
         if last != self.last:
             self.last = last
             self.reload()
+            self.send_alerts()
         if self.isActiveWindow() and int(self.store.get("seen", "0")) != last:
             self.store.mark_seen()
         self.update_tray()
+
+    def send_alerts(self):
+        pings = self.store.pings(after=self.alerted)
+        if not pings:
+            return
+        self.alerted = pings[0]["id"]
+        starts = self.alerts.new_conversations(reversed(pings))
+        if starts and self.tray and self.alert.isChecked() and not self.isActiveWindow():
+            text = "\n".join(f"{p['sender']} in {where(p)}" if p["channel"] else p["sender"]
+                             for p in starts[:5])
+            if len(starts) > 5:
+                text += f"\nand {len(starts) - 5} more"
+            self.tray.showMessage("New messages", text, QIcon(ICON))
+            QApplication.beep()
 
     def update_tray(self):
         if self.tray:
@@ -204,15 +234,19 @@ class Window(QMainWindow):
                     font.setBold(True)
                     item.setFont(font)
                 self.history.setItem(r, c, item)
+        self.fill_places(self.new, self.store.noisiest(words, after=self.new_after))
         places = self.store.noisiest(words, since)
-        self.top.setRowCount(len(places))
-        for r, place in enumerate(places):
-            kind = place["category"] if place["channel"] or place["sound"] else DM
-            for c, text in enumerate((str(place["count"]), place["place"], kind, when(place["last"]))):
-                self.top.setItem(r, c, QTableWidgetItem(text))
+        self.fill_places(self.top, places)
         total = sum(p["count"] for p in places)
         shown = f" (newest {len(pings)} listed)" if total > len(pings) else ""
         self.status.setText(f"{total} ping{'' if total == 1 else 's'}{shown}")
+
+    def fill_places(self, view, places):
+        view.setRowCount(len(places))
+        for r, place in enumerate(places):
+            kind = place["category"] if place["channel"] or place["sound"] else DM
+            for c, text in enumerate((str(place["count"]), place["place"], kind, when(place["last"]))):
+                view.setItem(r, c, QTableWidgetItem(text))
 
     def check(self):
         """Explain why pings can be missing."""
@@ -283,9 +317,9 @@ class Window(QMainWindow):
             self.login.blockSignals(False)
 
     def show_place(self, row, _column):
-        place = self.top.item(row, 1).text()
+        place = self.sender().item(row, 1).text()
         self.search.setText(place)
-        self.tabs.setCurrentIndex(0)
+        self.tabs.setCurrentIndex(1)
 
     def toggle_text(self, on):
         self.store.set("save_text", "1" if on else "0")

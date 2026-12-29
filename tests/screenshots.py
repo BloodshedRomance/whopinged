@@ -42,6 +42,8 @@ for i, title in enumerate(PINGS):
         store.add_sound("Discord", at, at + 1)
 window.new_after = 6
 window.reload()
-save(window, "history")
+save(window, "new")
 window.tabs.setCurrentIndex(1)
+save(window, "history")
+window.tabs.setCurrentIndex(2)
 save(window, "noisiest")

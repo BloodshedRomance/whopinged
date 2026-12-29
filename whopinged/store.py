@@ -113,13 +113,14 @@ class Store:
             f"SELECT * FROM pings WHERE {where} AND id > ? ORDER BY id DESC LIMIT ?",
             (*args, after, limit)).fetchall()
 
-    def noisiest(self, search="", since=0):
+    def noisiest(self, search="", since=0, after=0):
         """Ping counts per channel. Direct messages are counted per conversation."""
         where, args = self._where(search, since)
         return self.db.execute(
             "SELECT CASE channel WHEN '' THEN title ELSE channel END AS place, category,"
             f" channel, sound, COUNT(*) AS count, MAX(time) AS last FROM pings WHERE {where}"
-            " GROUP BY place, category, channel, sound ORDER BY count DESC, last DESC", args).fetchall()
+            " AND id > ? GROUP BY place, category, channel, sound ORDER BY count DESC, last DESC",
+            (*args, after)).fetchall()
 
     def last_id(self):
         return self.db.execute("SELECT COALESCE(MAX(id), 0) FROM pings").fetchone()[0]

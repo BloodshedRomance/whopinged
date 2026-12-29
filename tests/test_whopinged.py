@@ -11,6 +11,7 @@ import unittest
 from pathlib import Path
 
 from whopinged import cli
+from whopinged.alerts import Alerts
 from whopinged.platforms import poll_sounds
 from whopinged.platforms.linux import parse
 from whopinged.platforms import macos
@@ -133,6 +134,19 @@ class Storage(unittest.TestCase):
         self.store.add_sound("Discord", 100, 101)
         self.store.add("discord", "Ann", when=103)
         self.assertEqual([p["title"] for p in self.store.pings()], ["Ann"])
+
+    def test_one_alert_per_conversation(self):
+        for title, when in (("Ann (#a)", 1000), ("Ben (#a)", 1010), ("Ann (#b)", 1020),
+                            ("Ann", 1030), ("Ann (#a)", 1500), ("Ann (#a)", 2200)):
+            self.store.add("discord", title, when=when)
+        self.store.add_sound("Discord", 5000, 5001)
+        alerts = Alerts()
+        pings = list(reversed(self.store.pings()))
+        starts = [p["time"] for p in alerts.new_conversations(pings)]
+        self.assertEqual(starts, [1000, 1020, 1030, 2200])
+        self.assertEqual(alerts.new_conversations(pings[5:6]), [])
+        new = self.store.noisiest(after=pings[3]["id"])
+        self.assertEqual([(r["place"], r["count"]) for r in new if not r["sound"]], [("#a", 2)])
 
     def test_unseen(self):
         self.store.add("discord", "Ann")
