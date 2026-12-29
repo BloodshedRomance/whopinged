@@ -1,9 +1,10 @@
 See which server and channel that Discord ping came from.
 
-**New in beta 2**
+**New in this version**
 - **Server names:** [connect WhoPinged to Discord](https://github.com/BloodshedRomance/whopinged/blob/main/docs/connect-discord.md) to see `My Server > #general`
 - **One alert per conversation**, instead of one per message
-- **New tab:** every channel that pinged you since you last looked
+- **New tab:** every ping since you last looked, each with its time
+- **Sorting:** click any column heading
 - Fixed the layout on a Mac, and a warning that didn't go away
 
 | Your computer | Download |

@@ -11,7 +11,7 @@ WhoPinged keeps a searchable history of your Discord notifications on Windows, m
 - Records every Discord popup with its time, sender, channel and category
 - Shows the server too, if you [connect it to Discord](docs/connect-discord.md)
 - Logs short sounds Discord played **without** a popup
-- Lists the channels with new pings, and ranks the noisiest ones
+- Lists every new ping with its time, and ranks the noisiest channels
 - Can alert you once per conversation instead of once per message
 - Shows the number of new pings, and the latest ones, in the system tray or menu bar
 - Searches, prints, follows and exports your history from the terminal
@@ -80,7 +80,7 @@ Discord makes a sound for every message. WhoPinged can tell you once when a chan
 1. In WhoPinged, tick **One alert per conversation**.
 2. In **Discord > Settings > Notifications**, turn off the message sound. Leave desktop notifications on, because WhoPinged reads those.
 
-The **New** tab lists every channel that pinged you since you last looked.
+The **New** tab lists every ping since you last looked. Click a column heading to sort by it.
 
 ## Terminal commands
 

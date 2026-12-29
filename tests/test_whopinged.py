@@ -201,8 +201,6 @@ class Storage(unittest.TestCase):
         starts = [p["time"] for p in alerts.new_conversations(pings)]
         self.assertEqual(starts, [1000, 1020, 1030, 2200])
         self.assertEqual(alerts.new_conversations(pings[5:6]), [])
-        new = self.store.noisiest(after=pings[3]["id"])
-        self.assertEqual([(r["place"], r["count"]) for r in new if not r["sound"]], [("#a", 2)])
 
     def test_server_name_completes_the_popup(self):
         for i in range(3):  # Three quick messages with the same title stay three pings.
