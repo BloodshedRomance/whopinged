@@ -1,3 +1,5 @@
+![WhoPinged? Find the Discord ping that won't shut up.](docs/social-preview.png)
+
 # WhoPinged: better Discord notifications
 
 **Are you absolutely fed the f\*\*k up with Discord notifications not telling you where the actual f\*\*k they came from?**
